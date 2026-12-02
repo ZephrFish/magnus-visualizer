@@ -1,0 +1,9 @@
+bundle_id	component_id	quantity	source_id	confidence
+cable-bundle	cable-anchor	3	bundle	high
+cable-bundle	cable-sheath	2	bundle	high
+cable-bundle	cable-strap	10	bundle	high
+cable-bundle-xl	cable-anchor	9	bundle-xl	high
+vertical-setup	vertical-stand	1	vertical-bundle	high
+vertical-setup	vertical-arm-connector	2	vertical-bundle	high
+cable-bundle-xl	cable-sheath	2	bundle-xl	high
+cable-bundle-xl	cable-strap	20	bundle-xl	high

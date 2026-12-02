@@ -1,0 +1,39 @@
+id	kind	name	status	observed_sku	source_id_scope	notes
+magnus-pro-compact	desk	MAGNUS Pro Compact	current-family		pro-spec;pro-launch	Black at launch; regional purchase options unresolved
+magnus-pro	desk	MAGNUS Pro	current-family		us-pro;pro-spec	Black and Pure White; observed US checkout identifiers can combine finish and mat; track desk modules separately
+magnus-pro-xl	desk	MAGNUS Pro XL	current-family		us-pro;pro-spec	Black and Pure White; confirm by market
+magnus-pro-xxl	desk	MAGNUS Pro XXL	current-family		pro-spec;pro-launch	Black at launch; rear tray reinforcement called out by launch FAQ
+magnus-evo	desk	MAGNUS Evo	current-adjacent		evo-store;evo-manual	Separate mechanism; compatibility research reference
+magnus-evo-xl	desk	MAGNUS Evo XL	current-adjacent		evo-store;evo-manual	Separate mechanism; compatibility research reference
+magnus-metal	desk	MAGNUS Metal Desk	current-adjacent		pro-guide;metal-manual	Original fixed-height design, still listed in current family comparison
+metal-l-extension	extension	MAGNUS L-Shaped Desk Extension	adjacent	MAG-EXT-LSHAPE	extension	Fixed Metal Desk add-on; verify mounting layout and separate extension mat
+riser	accessory	MAGNUS Desk Riser	listed	M-RISER-WHITE	riser;riser-manual	Identifier is Pure White only; Black also described by manufacturer
+arm-single	accessory	MAGNUS Single Monitor Arm	listed	MAG-MONARM1-BLK	standard-arm;single-manual	Observed SKU from https://secretlab.co/products/magnus-monitor-arm?sku=MAG-MONARM1-BLK ; Pure White variant also reported
+arm-dual	accessory	MAGNUS Dual Monitor Arm	listed	M-MONARM2-WHT	standard-arm	Observed Pure White SKU from https://secretlab.co/products/magnus-monitor-arm?sku=M-MONARM2-WHT ; Black variant also reported
+arm-heavy	accessory	MAGNUS Monitor Arm Heavy Duty Edition	listed	MAG-MONARM1H-BLK	heavy-arm;heavy-manual	Separate head, clamp and joints
+vertical-stand	component	MAGNUS Vertical Monitor Stand	listed-component		vertical-spec;vertical-bundle	Post and clamp; verify stand-alone offer
+vertical-arm-connector	component	MAGNUS Single Monitor Arm with Connector Add-On	listed-component		vertical-parts;vertical-bundle	Verify stand-alone order SKU and spare connector-only offer
+vertical-setup	bundle	MAGNUS Vertical Monitor Stand Setup	listed	M-VERTISTDBDL-BLK	vertical-bundle	Stand plus two arm-with-connector assemblies; each repeated arm counts once physically
+laptop-mount	accessory	Laptop Mount Attachment	listed		laptop;arm-setup	Scope includes attachment only
+pc-mount	accessory	Premium PC Mount	listed	MAG-PCMNT-BLK	pc-mount;pc-manual	Black observed; verify revised brackets and region-specific white SKU
+hanger	accessory	Magnetic Headphone Hanger	listed		hanger;accessory-guide	Check finish and placement region by desk
+casters	accessory	MAGNUS Lockable Casters Heavy Duty Edition	listed		casters	Set of four; chair casters are a distinct product
+cable-anchor	component	Magnetic Cable Anchors	listed		anchors;bundle	Standalone offer is a set of three; dimensions per anchor
+cable-sheath	component	Magnetic Cable Sheath	listed		sheath;bundle	Desk/leg sheath; arm sheaths are dedicated included components
+cable-strap	component	Cable Fastening Straps	listed-component		bundle	Confirmed bundle component; standalone sale unresolved
+cable-bundle	bundle	Cable Management Bundle	listed	Mag-CblBdl-Stealth	bundle	Stealth observed; Pure White and licensed editions require per-offer verification
+cable-bundle-xl	bundle	Cable Management Bundle XL	listed	MCBLBDLX-STEALTH	bundle-xl	XL is a pack size label; no desk-size restriction substantiated
+ethernet	accessory	Magnetic Ethernet Cable Extender	listed		ethernet	Telescoping accessory; verify generation and finish variants
+power-strip	accessory	Power Strip Surge Protector	warranty-evidence		strip-warranty	Named in manufacturer warranty; storefront SKU, dimensions, plug and active sale unresolved
+rgb-standard	accessory	MAGRGB Smart Lighting Edition	listed		rgb	Standard length; identify controller, connector and revision per offer
+rgb-xl	accessory	MAGRGB XL Smart Lighting Edition	listed		rgb	XL length; identify controller, connector and revision per offer
+rgb-revision-v4	offer-revision	MAGRGB Smart Lighting Edition USB-C V4	listed	MAG-RGB15A-V4	rgb-v4	Selector https://secretlab.co/products/magrgb-diffused-rgb-strip-smart-edition?sku=MAG-RGB15A-V4 ; revision of rgb-standard, not a second strip
+rgb-legacy	offer-revision	MAGRGB Smart Lighting Edition legacy manual	documented-revision		rgb-v9	Older manual retained; active SKU and any distinct non-smart edition unresolved
+ergoarch	accessory	ErgoArch Monitor Light Bar Add-On	listed		ergoarch;ergoarch-csa;ergoarch-launch	One color reported at launch. Host families identified. Bracket revision, articulation and placement dimensions unresolved.
+magpad-standard	accessory	MAGPAD Desk Mat standard	listed		magpad;us-faq	Size and artwork are offer variants, including On-Stage and Diablo lines where available
+magpad-xl	accessory	MAGPAD XL Desk Mat	listed		magpad;onstage	Exact cut geometry and finish/SKU roster unresolved
+magpad-compact	accessory	MAGPAD Compact Desk Mat	announced		pro-launch	Signature Stealth and Black reported; checkout SKU and dimensions unresolved
+magpad-xxl	accessory	MAGPAD XXL Desk Mat	announced		pro-launch	Signature Stealth and Black reported; checkout SKU and dimensions unresolved
+magpad-extension	accessory	MAGPAD for L-Shaped Desk Extension	documented		us-faq;extension	Separate from standard mat; exact offer name and geometry unresolved
+bumpers	accessory	Magnetic Bumpers	listed		bumpers	Set of four designed for the Metal Desk
+pro-service-parts	service-parts	MAGNUS Pro service parts	documented		pro-parts	Tray, legs and other replacement assemblies belong in geometry BOM; sale SKU mapping unresolved
