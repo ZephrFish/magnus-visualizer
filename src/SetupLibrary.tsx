@@ -70,12 +70,9 @@ export default function SetupLibrary({ onLoad }: { onLoad: (setup: Setup) => voi
   }
 
   return (
-    <section className="library" aria-labelledby="library-title">
+    <section className="library-content" aria-label="Setup library">
       <div className="section-line library-heading">
-        <div>
-          <h2 id="library-title">Saved setups</h2>
-          <p className="secondary">{storageAvailable ? 'Stored in this browser' : 'Browser storage is unavailable. Export to keep your changes.'}</p>
-        </div>
+        <p className="secondary">{storageAvailable ? 'Stored in this browser' : 'Browser storage is unavailable. Export to keep your changes.'}</p>
         <button className="button button-primary" onClick={() => start({ type: 'save' })}>Save setup</button>
       </div>
       {!!named.length && (

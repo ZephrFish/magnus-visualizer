@@ -1,10 +1,24 @@
+import { ergoArchSpec } from './ergoArch';
 import { CATALOG_VERSION, DESK_HEIGHT, GEOMETRY_VERSION, deskIds, getDesk, type DeskId, type Finish } from './catalog';
 
-export const SCHEMA_VERSION = 1;
+import { makeLayout, parseMonitorLayout, type MonitorLayout } from './monitors';
+import { riserSpec, type Riser } from './riser';
+import { ethernetSpec, type EthernetExtender } from './ethernet';
+
+import { parsePcMount, type PcMount } from './pcMount';
+import { hangerEdges, hangerSpec, type Hanger } from './hanger';
+import type { Casters } from './casters';
+import { availableMagpadDesigns, type Magpad } from './magpad';
+import { magrgbColors, type MagrgbColor } from './magrgb';
+import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevices';
+
+import { boomLimits, speakerSpec, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
+
+export const SCHEMA_VERSION = 20;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
 export const MAX_FILE_BYTES = 128_000;
-export const views = ['perspective', 'front', 'rear', 'top', 'tray'] as const;
+export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
 export type View = typeof views[number];
 
 export type Point = [number, number, number];
@@ -23,6 +37,29 @@ export interface Setup {
   cover: number;
   view: View;
   camera?: CameraPose;
+  monitors: MonitorLayout;
+  riser?: Riser;
+  ethernet?: EthernetExtender;
+  pcMount?: PcMount;
+  hanger?: Hanger;
+  casters?: Casters;
+  magpad?: Magpad;
+  powerStrip?: true;
+  ergoArch?: true;
+  ergoArchOff?: true;
+  ergoArchHeight?: number;
+  magrgb?: MagrgbColor;
+  cableKit?: Finish | 'auto';
+  keyboard?: KeyboardId;
+  mouse?: true;
+  deviceOffset?: DeviceOffset;
+  boomArm?: BoomSide;
+  boomX?: number;
+  boomPose?: BoomPose;
+  speakerAim?: [SpeakerAim, SpeakerAim];
+  speakerStands?: true;
+  speakerPositions?: [number, number];
+  armFinish?: Finish;
 }
 
 export interface NamedSetup {
@@ -45,6 +82,7 @@ export const defaultSetup: Setup = {
   height: 740,
   cover: 0,
   view: 'perspective',
+  monitors: makeLayout('empty'),
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -62,7 +100,7 @@ const point = (value: unknown): Point | undefined => {
 };
 
 export function parseSetup(value: unknown): Setup {
-  if (!isRecord(value) || value.version !== SCHEMA_VERSION) {
+  if (!isRecord(value) || !allowedInteger(value.version, 1, SCHEMA_VERSION)) {
     throw new Error('This setup file uses an unsupported version.');
   }
   if (value.catalogVersion !== CATALOG_VERSION || value.geometryVersion !== GEOMETRY_VERSION) {
@@ -88,9 +126,156 @@ export function parseSetup(value: unknown): Setup {
     camera = { position, target };
   }
 
+  let riser: Riser | undefined;
+  if (value.version >= 3 && value.riser !== undefined) {
+    const item = value.riser;
+    if (!isRecord(item) || item.id !== riserSpec.id || (item.finish !== 'black' && item.finish !== 'white' && (value.version < 5 || item.finish !== undefined)) ||
+        typeof item.x !== 'number' || !Number.isFinite(item.x) || Math.abs(item.x) > (getDesk('magnus-pro-xxl').width - riserSpec.width) / 2) {
+      throw new Error('This setup contains an invalid desk riser.');
+    }
+    riser = { id: riserSpec.id, finish: item.finish, x: item.x };
+  }
+
+  let ethernet: EthernetExtender | undefined;
+  if (value.version >= 4 && value.ethernet !== undefined) {
+    const item = value.ethernet;
+    if (!isRecord(item) || item.id !== ethernetSpec.id || (item.leg !== 'left' && item.leg !== 'right')) {
+      throw new Error('This setup contains an invalid Ethernet extender.');
+    }
+    ethernet = { id: ethernetSpec.id, leg: item.leg };
+  }
+
+  let pcMount: PcMount | undefined;
+  const armFinish = value.version >= 5 ? value.armFinish : undefined;
+  if (armFinish !== undefined && armFinish !== 'white' && armFinish !== 'black') {
+    throw new Error('This setup contains an invalid monitor arm finish.');
+  }
+  if (value.version >= 5 && value.pcMount !== undefined) {
+    if (!isRecord(value.pcMount)) throw new Error('This setup contains invalid PC mount settings.');
+    pcMount = parsePcMount(value.pcMount);
+  }
+
+  let hanger: Hanger | undefined;
+  if (value.version >= 6 && value.hanger !== undefined) {
+    const item = value.hanger;
+    if (!isRecord(item)) throw new Error('This setup contains invalid headphone hanger settings.');
+    const edge = hangerEdges.find((edge) => edge === item.edge);
+    if (item.id !== hangerSpec.id || !edge || typeof item.offset !== 'number' ||
+      !Number.isFinite(item.offset) || Math.abs(item.offset) > 1) {
+      throw new Error('This setup contains invalid headphone hanger settings.');
+    }
+    const headsetHidden = value.version >= 7 ? item.headsetHidden : undefined;
+    const headsetFinish = value.version >= 7 ? item.headsetFinish : undefined;
+    if ((headsetHidden !== undefined && typeof headsetHidden !== 'boolean') ||
+      (headsetFinish !== undefined && headsetFinish !== 'black' && headsetFinish !== 'white')) {
+      throw new Error('This setup contains invalid headset settings.');
+    }
+    hanger = {
+      id: hangerSpec.id, edge, offset: item.offset,
+      ...(headsetHidden && { headsetHidden }),
+      ...(headsetFinish && { headsetFinish }),
+    };
+  }
+
+  let casters: Casters | undefined;
+  if (value.version >= 7 && value.casters !== undefined) {
+    if (!isRecord(value.casters) || typeof value.casters.locked !== 'boolean') {
+      throw new Error('This setup contains invalid caster settings.');
+    }
+    casters = { locked: value.casters.locked };
+  }
+
+  let magpad: Magpad | undefined;
+  if (value.version >= 7 && value.magpad !== undefined) {
+    const item = value.magpad;
+    if (!isRecord(item)) throw new Error('This setup contains invalid MAGPAD settings.');
+    const design = availableMagpadDesigns(deskId).find((option) => option === item.design);
+    if (item.design !== undefined && !design) throw new Error('This MAGPAD design is unavailable for the selected desk size.');
+    magpad = design ? { design } : {};
+  }
+
+  const powerStrip = value.version >= 10 ? value.powerStrip : undefined;
+  if (powerStrip !== undefined && powerStrip !== true) throw new Error('This setup contains invalid power strip settings.');
+  const ergoArch = value.version >= 11 ? value.ergoArch : undefined;
+  if (ergoArch !== undefined && ergoArch !== true) throw new Error('This setup contains invalid monitor light settings.');
+  const ergoArchOff = value.version >= 12 ? value.ergoArchOff : undefined;
+  if (ergoArchOff !== undefined && ergoArchOff !== true) throw new Error('This setup contains invalid monitor light settings.');
+  const magrgb = value.version >= 13 ? value.magrgb : undefined;
+  if (magrgb !== undefined && (typeof magrgb !== 'string' || !Object.hasOwn(magrgbColors, magrgb))) {
+    throw new Error('This setup contains invalid MAGRGB settings.');
+  }
+  const cableKit = value.version >= 13 ? value.cableKit : undefined;
+  if (cableKit !== undefined && cableKit !== 'auto' && cableKit !== 'black' && cableKit !== 'white') {
+    throw new Error('This setup contains invalid cable management settings.');
+  }
+  const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
+  const keyboard = keyboardIds.find((id) => id === keyboardValue);
+  if (keyboardValue !== undefined && !keyboard) throw new Error('This setup contains an invalid keyboard.');
+  const mouse = value.version >= 15 ? value.mouse : undefined;
+  if (mouse !== undefined && mouse !== true) throw new Error('This setup contains invalid mouse settings.');
+  const deviceOffset = value.version >= 16 ? value.deviceOffset : undefined;
+  if (deviceOffset !== undefined && (!Array.isArray(deviceOffset) || deviceOffset.length !== 2 ||
+    deviceOffset.some((coordinate) => typeof coordinate !== 'number' || !Number.isFinite(coordinate)))) {
+    throw new Error('This setup contains an invalid keyboard and mouse position.');
+  }
+
+  const boomArm = value.version >= 17 ? value.boomArm : undefined;
+  const speakerStands = value.version >= 17 ? value.speakerStands : undefined;
+  if (boomArm !== undefined && boomArm !== 'left' && boomArm !== 'right' && !(value.version >= 18 && boomArm === 'rear')) throw new Error('This setup has an invalid boom arm side.');
+  if (speakerStands !== undefined && speakerStands !== true) throw new Error('This setup has invalid speaker stand settings.');
+
+  const boomX = value.version >= 18 ? value.boomX : undefined;
+  const boomPose = value.version >= 18 ? value.boomPose : undefined;
+  const speakerAim = value.version >= 18 ? value.speakerAim : undefined;
+  const within = (number: unknown, min: number, max: number): number is number =>
+    typeof number === 'number' && Number.isFinite(number) && number >= min && number <= max;
+  const ergoArchHeight = value.version >= 20 ? value.ergoArchHeight : undefined;
+  if (ergoArchHeight !== undefined && !within(ergoArchHeight, -ergoArchSpec.heightTravel, ergoArchSpec.heightTravel)) {
+    throw new Error('This setup has an invalid monitor light height.');
+  }
+  const speakerPositions = value.version >= 19 ? value.speakerPositions : undefined;
+  if (speakerPositions !== undefined && (!Array.isArray(speakerPositions) || speakerPositions.length !== 2 ||
+    !within(speakerPositions[0], -1000, 0) || !within(speakerPositions[1], 0, 1000))) {
+    throw new Error('This setup has invalid speaker stand positions.');
+  }
+  if (boomX !== undefined && !within(boomX, -1000, 1000)) throw new Error('This setup has an invalid boom arm position.');
+  if (boomPose !== undefined && (!isRecord(boomPose) || !within(boomPose.yaw, ...boomLimits.yaw) ||
+    !within(boomPose.lower, ...boomLimits.lower) || !within(boomPose.upper, ...boomLimits.upper))) {
+    throw new Error('This setup has an invalid boom arm pose.');
+  }
+  if (speakerAim !== undefined && (!Array.isArray(speakerAim) || speakerAim.length !== 2 ||
+    !speakerAim.every((aim) => isRecord(aim) && within(aim.yaw, -180, 180) && within(aim.tilt, -speakerSpec.maxTilt, speakerSpec.maxTilt)))) {
+    throw new Error('This setup has invalid speaker stand aim.');
+  }
+
+  const monitors = value.version === 1 ? makeLayout('empty') : parseMonitorLayout(value.monitors);
+  if (monitors.mountSurface === 'riser' && !riser) throw new Error('This setup needs a desk riser for its monitor mount.');
   return {
     version: SCHEMA_VERSION, catalogVersion: CATALOG_VERSION, geometryVersion: GEOMETRY_VERSION,
     deskId, finish, view, height: value.height, cover: value.cover, ...(camera && { camera }),
+    monitors,
+    ...(riser && { riser }),
+    ...(ethernet && { ethernet }),
+    ...(pcMount && { pcMount }),
+    ...(hanger && { hanger }),
+    ...(casters && { casters }),
+    ...(magpad && { magpad }),
+    ...(powerStrip && { powerStrip }),
+    ...(ergoArch && { ergoArch }),
+    ...(ergoArch && ergoArchOff && { ergoArchOff }),
+    ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
+    ...(magrgb && { magrgb: magrgb as MagrgbColor }),
+    ...(cableKit && { cableKit }),
+    ...(keyboard && { keyboard }),
+    ...(mouse && { mouse }),
+    ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
+    ...(boomArm && { boomArm }),
+    ...(boomArm === 'rear' && boomX !== undefined && { boomX }),
+    ...(boomArm && boomPose && { boomPose: boomPose as BoomPose }),
+    ...(speakerStands && speakerAim && { speakerAim: speakerAim as [SpeakerAim, SpeakerAim] }),
+    ...(speakerStands && { speakerStands }),
+    ...(speakerStands && speakerPositions && { speakerPositions: speakerPositions as [number, number] }),
+    ...(armFinish && { armFinish }),
   };
 }
 
@@ -130,5 +315,8 @@ export function readLibrary(raw: string | null): Library {
 
 export function chooseDesk(setup: Setup, deskId: DeskId): Setup {
   const available = getDesk(deskId).finishes;
-  return { ...setup, deskId, finish: available.includes(setup.finish) ? setup.finish : available[0], camera: undefined };
+  const finish = available.includes(setup.finish) ? setup.finish : available[0];
+  const design = setup.magpad?.design;
+  const magpad = design && !availableMagpadDesigns(deskId).includes(design) ? {} : setup.magpad;
+  return { ...setup, deskId, finish, ...(magpad && { magpad }) };
 }

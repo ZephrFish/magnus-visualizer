@@ -58,4 +58,8 @@ export const evidence = {
   technical: 'https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf#page=2',
   tray: 'https://www.reddit.com/r/secretlab/comments/13hfe4k/',
   launch: 'https://www.reddit.com/r/secretlab/comments/1xsp52l/faq_new_secretlab_magnus_pro_compact_and_xxl/',
+  assembly: 'https://assets.secretlab.co/assets/magnus-pro-secretlab-magnus-pro_assembly-guide_20220621.pdf#page=11',
+  revisedAssembly: 'https://assets.secretlab.co/assets/secretlab-magnus-pro-assembly-guide-and-user-manual-2mbp-v2-en.pdf#page=13',
+  whiteCollection: 'https://secretlab.co/pages/white-collection',
+  sideChannels: 'https://secretlab.co/pages/magnus-pro#all-your-cables-managed',
 };

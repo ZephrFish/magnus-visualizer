@@ -1,0 +1,50 @@
+import { getDesk, type DeskId } from './catalog';
+import { Vector3 } from 'three';
+import { CableTube } from './CableTube';
+import { mm, trayGeometry } from './geometry';
+import { powerStripGeometry, powerStripSpec } from './powerStrip';
+import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
+
+export default function MagrgbScene({ deskId, mode, powerStrip }: { deskId: DeskId; mode: MagrgbColor; powerStrip?: true }) {
+  const strip = magrgbGeometry(deskId);
+  if (!strip) return null;
+  const { height, depth } = magrgbSpec;
+  const y = -getDesk(deskId).thickness - height / 2;
+  const color = magrgbColors[mode].color;
+  const lit = mode !== 'off';
+  const tray = trayGeometry(deskId);
+  const start = Math.min(strip.length / 2 - 22, tray.length / 2 - 33);
+  const controller = new Vector3(start - 118, tray.floor + 7 - y, tray.back + 50 - strip.z);
+  const socket = powerStrip ? powerStripGeometry(deskId).sockets[4] : undefined;
+  const adapter = socket ? new Vector3(socket[0], socket[1] + 10 - y, socket[2] - strip.z) :
+    controller.clone().add(new Vector3(-68, 4, 20));
+  const aisle = socket ? socket[2] + powerStripSpec.depth / 2 + 14 - strip.z : adapter.z + 12;
+  return <group name="magrgb" position={[0, mm(y), mm(strip.z)]}>
+    <mesh receiveShadow raycast={() => null}>
+      <boxGeometry args={[mm(strip.length), mm(height), mm(depth)]} />
+      <meshStandardMaterial color="#303437" roughness={0.65} />
+    </mesh>
+    <mesh position-z={mm(-depth / 2 - 0.2)} raycast={() => null}>
+      <boxGeometry args={[mm(strip.length - 36), mm(height - 2), mm(0.6)]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={lit ? 1.1 : 0} />
+    </mesh>
+    <CableTube radius={1.7} color="#26282a" path={[
+      new Vector3(strip.length / 2 - 9, 0, -depth / 2),
+      new Vector3(start, -7, -depth / 2 - 5),
+      new Vector3(start, controller.y + 9, controller.z), controller.clone().add(new Vector3(31, 0, 0)),
+    ]} />
+    <CableTube radius={1.8} color="#26282a" path={[
+      controller.clone().add(new Vector3(-31, 0, 0)), new Vector3(controller.x - 54, controller.y, aisle),
+      new Vector3(adapter.x, adapter.y + 5, aisle), adapter.clone().add(new Vector3(0, 5, 10)),
+    ]} />
+    {[{ at: controller, size: [62, 14, 27] }, { at: adapter, size: [23, 20, 36] }].map(({ at, size }, index) =>
+      <mesh key={index} position={at.clone().multiplyScalar(mm(1))} raycast={() => null}>
+        <boxGeometry args={[mm(size[0]), mm(size[1]), mm(size[2])]} />
+        <meshStandardMaterial color="#292b2d" roughness={0.78} />
+      </mesh>)}
+    {[-1, 1].map((side) => <mesh key={side} position-x={mm(side * (strip.length / 2 - 9))} raycast={() => null}>
+      <boxGeometry args={[mm(18), mm(height + 1), mm(depth + 1)]} />
+      <meshStandardMaterial color="#25282a" roughness={0.68} />
+    </mesh>)}
+  </group>;
+}
