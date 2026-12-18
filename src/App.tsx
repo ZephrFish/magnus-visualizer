@@ -4,7 +4,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { Laptop, PcCase, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
+import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
 import { sections, categories, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -76,13 +76,11 @@ export default function App() {
   const [picked, setPicked] = useState<Target>();
   const {past,future} = useHistory();
   const selectedAccessory = panel && panel in categories ? panel as AccessoryId : undefined;
-  const [fromDevices, setFromDevices] = useState(false);
-  const category = fromDevices ? 'peripherals' : selectedAccessory ? categories[selectedAccessory] : panel;
+  const category = selectedAccessory ? categories[selectedAccessory] : panel;
   const modelRef = useRef<Group>(null);
   const [cloneError,setCloneError] = useState('');
   const [incoming,setIncoming] = useState(()=>sharedSetup(location.hash));
-  function open(next?: typeof panel, viaDevices = false) {
-    setFromDevices(viaDevices);
+  function open(next?: typeof panel) {
     if (next === 'share') {
       setHideDisplays(false);
       setShowJaws(false);
@@ -497,7 +495,7 @@ export default function App() {
         </nav>
         <section hidden={!panel} className="controls" aria-label="Configuration">
           <div className="panel-title">
-            {(selectedAccessory || fromDevices) && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
+            {selectedAccessory && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
             <h2>{panelTitle}</h2>
             <button aria-label="Close panel" onClick={()=>open()}><X/></button>
           </div>
@@ -584,17 +582,6 @@ export default function App() {
                 </select>
               </label>
               <p className="secondary">Each keyboard includes the {mouseSpec.name}. Drag either device to move both.</p>
-              <button className="row" onClick={() => {
-                open('pc', true);
-                if (!pcMount) add.pc();
-              }}><PcCase />{pcMount ? 'Edit PC & mount' : 'Add PC & mount'}</button>
-              <button className="row" onClick={() => {
-                open('monitors', true);
-                if (hasLaptop) setSelectedScreen(monitors.screens.findIndex(screen => screen.laptop));
-                else if (hasMonitor) setBrowsingLayouts(true);
-                else choosePreset('laptop');
-              }}><Laptop />{hasLaptop ? 'Edit laptop' : hasMonitor ? 'Laptop layouts' : 'Add laptop & mount'}</button>
-              {hasMonitor && !hasLaptop && <small className="secondary">Choose Laptop only to replace your screens, or change a compatible arm’s Mounted device in Monitors.</small>}
             </div>
 
             {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
