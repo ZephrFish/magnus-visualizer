@@ -48,3 +48,27 @@ useStore.subscribe((state, previous) => {
     if (state.storageAvailable) useStore.setState({ storageAvailable: false });
   }
 });
+
+// Camera gestures and library edits don't consume desk undo steps.
+interface History { past: Setup[]; future: Setup[] }
+export const useHistory = create<History>(() => ({ past: [], future: [] }));
+let replaying = false;
+useStore.subscribe(({ active }, previous) => {
+  if (replaying || active === previous.active) return;
+  const keys = new Set([...Object.keys(active), ...Object.keys(previous.active)] as (keyof Setup)[]);
+  if (![...keys].some(key => key !== 'camera' && key !== 'view' && active[key] !== previous.active[key])) return;
+  useHistory.setState(({ past }) => ({ past: [...past.slice(-49), previous.active], future: [] }));
+});
+
+export function travel(direction: 'past' | 'future') {
+  const { active } = useStore.getState();
+  const opposite = direction === 'past' ? 'future' : 'past';
+  const history = useHistory.getState();
+  const target = history[direction].at(-1);
+  if (!target) return;
+  replaying = true;
+  try {
+    useStore.getState().load({ ...target, view: active.view, camera: active.camera });
+    useHistory.setState({ [direction]: history[direction].slice(0, -1), [opposite]: [...history[opposite], active] });
+  } finally { replaying = false; }
+}

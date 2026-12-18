@@ -1,0 +1,61 @@
+import { Check, ChevronDown, Laptop, Trash2 } from 'lucide-react';
+import { presets, type Preset } from './monitors';
+
+export type LayoutChoice = Preset | 'laptop';
+const labels = { ...presets, laptop: 'Laptop only' };
+const choices = [
+  'single', 'dual', 'triple', 'quad', 'stacked', 'portrait',
+  'ultrawide', 'superwide', 'widePortrait', 'laptop',
+] as const;
+
+// Width and height of each display in a schematic row, in SVG units.
+const rows = {
+  single: [[40, 23]], dual: [[32, 18], [32, 18]], triple: [[23, 14], [23, 14], [23, 14]],
+  stacked: [[28, 15]], quad: [[28, 15], [28, 15]], portrait: [[36, 21], [16, 29]],
+  ultrawide: [[53, 23]], superwide: [[72, 20]], widePortrait: [[49, 21], [16, 29]],
+} as const;
+
+function Diagram({ id }: { id: Exclude<LayoutChoice, 'empty'> }) {
+  if (id === 'laptop') return <Laptop aria-hidden size={38} strokeWidth={1.2} />;
+  const row = rows[id];
+  const stacked = id === 'quad' || id === 'stacked';
+  const width = row.reduce<number>((sum, [w]) => sum + w + 3, -3);
+  return <svg aria-hidden viewBox="0 0 84 40" width="84" height="40" fill="currentColor">
+    {(stacked ? [11, 29] : [20]).map(y => {
+      let left = (84 - width) / 2;
+      return <g key={y}>{row.map(([w, h]) => {
+        const x = left;
+        left += w + 3;
+        return <rect key={x} x={x} y={y - h / 2} width={w} height={h} rx="2"
+          stroke="currentColor" strokeWidth="1.4" fillOpacity=".12" />;
+      })}</g>;
+    })}
+  </svg>;
+}
+
+export default function MonitorLayouts({ current, browsing, browse, choose }: {
+  current: LayoutChoice;
+  browsing: boolean;
+  browse: () => void;
+  choose: (id: LayoutChoice) => void;
+}) {
+  if (current !== 'empty' && !browsing) return (
+    <button className="current-layout" onClick={browse} aria-label={'Change layout, ' + labels[current]}>
+      <Diagram id={current} />
+      <span>{labels[current]}</span>
+      Change <ChevronDown size={15} />
+    </button>
+  );
+  return <>
+    <div className="layout-grid" role="group" aria-label="Monitor layout">
+      {choices.map(id => <button key={id} aria-pressed={current === id} onClick={() => choose(id)}>
+        <Diagram id={id} />
+        {labels[id]}
+        {current === id && <Check className="badge" size={17} />}
+      </button>)}
+    </div>
+    {current !== 'empty' && <button className="row" onClick={() => choose('empty')}>
+      <Trash2 /> Remove displays
+    </button>}
+  </>;
+}

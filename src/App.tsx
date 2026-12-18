@@ -1,12 +1,17 @@
+import { useEffect } from 'react';
+import { Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, Undo2, Upload, X, Cable, Save } from 'lucide-react';
+import { sections, categories, sharedSetup, type Section, type Target, type AccessoryId } from './studio';
+import { travel, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
 import { Component, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deskIds, evidence, finishes, getDesk, type DeskId, type Finish } from './catalog';
 import { type CameraPose, type Setup, type View } from './setup';
 import { useStore } from './store';
 import SetupLibrary from './SetupLibrary';
+import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
-import { changeDualMount, changeMountSurface, makeLaptopLayout, makeLayout, offersDualMount, presetIds, presets, screenRig, supportsRiserMount,
-  type MonitorLayout, type Preset } from './monitors';
+import { changeDualMount, changeMountSurface, makeLaptopLayout, makeLayout, offersDualMount, screenRig, supportsRiserMount,
+  type MonitorLayout } from './monitors';
 import { checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
@@ -47,16 +52,6 @@ const viewLabels: Record<View, string> = {
 
 const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
-const configurationSections = {
-  desk: 'Desk',
-  monitors: 'Monitors',
-  peripherals: 'Peripherals',
-  accessories: 'Accessories',
-  cables: 'Cables',
-} as const;
-type ConfigurationSection = keyof typeof configurationSections;
-type AccessoryId = 'riser' | 'ethernet' | 'pc' | 'hanger' | 'mat' | 'casters' | 'ergo' | 'rgb' | 'boom' | 'speakers';
-const configurationIds = Object.keys(configurationSections) as ConfigurationSection[];
 
 export default function App() {
   const active = useStore((state) => state.active);
@@ -67,16 +62,59 @@ export default function App() {
   const [hideDisplays, setHideDisplays] = useState(false);
   const [monitorDragMode, setMonitorDragMode] = useState<MonitorDragMode>('position');
   const [showJaws, setShowJaws] = useState(false);
+  const [browsingLayouts, setBrowsingLayouts] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
   const [dragSnap, setDragSnap] = useState(true);
   const [snapStatus, setSnapStatus] = useState('');
   const [alignmentReference, setAlignmentReference] = useState(0);
   const [alignmentMoving, setAlignmentMoving] = useState(1);
-  const [configurationSection, setConfigurationSection] = useState<ConfigurationSection>('desk');
-  const [selectedAccessory, setSelectedAccessory] = useState<AccessoryId>();
+
+  const [panel, setPanel] = useState<Target | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
+  const [saveRequest, setSaveRequest] = useState(0);
+  const [picked, setPicked] = useState<Target>();
+  const [notice,setNotice] = useState('');
+  const {past,future} = useHistory();
+  const selectedAccessory = panel && panel in categories ? panel as AccessoryId : undefined;
+  const category = selectedAccessory ? categories[selectedAccessory] : panel==='cables' ? 'accessories' : panel;
+  const shareURL = panel === 'share' ? location.origin + location.pathname + '#setup=' + encodeURIComponent(JSON.stringify(active)) : '';
+  const [incoming,setIncoming] = useState(()=>sharedSetup(location.hash));
+  function open(next?: typeof panel) {
+    setBrowsingLayouts(false);
+    setPanel(next);
+    setSaveRequest(0);
+    setPicked(undefined);
+    setNotice('');
+    setSnapStatus('');
+    setMovementStatus('');
+    if(next!=='monitors') setMonitorDragMode('position');
+  }
+  function undo(redo=false) {
+    travel(redo?'future':'past');
+    setMovementStatus('');
+    setSnapStatus('');
+    setPicked(undefined);
+    setSelectedScreen(0);
+    setSetupLoad(n=>n+1);
+  }
+  useEffect(()=>{
+    function key(e: KeyboardEvent) {
+      if(document.querySelector('dialog[open]')) return;
+      if(e.key==='Escape') open();
+      if(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='z'){
+        e.preventDefault();
+        undo(e.shiftKey);
+      }
+    }
+    const receiveLink = () => setIncoming(sharedSetup(location.hash));
+    window.addEventListener('hashchange', receiveLink);
+    window.addEventListener('keydown',key);
+    return () => {
+      window.removeEventListener('keydown',key);
+      window.removeEventListener('hashchange', receiveLink);
+    };
+  },[]);
   const previewRef = useRef<HTMLElement>(null);
-  const monitorDialog = useRef<HTMLDialogElement>(null);
-  const libraryPanel = useRef<HTMLDetailsElement>(null);
   const [cameraReset, setCameraReset] = useState(0);
   const [setupLoad, setSetupLoad] = useState(0);
   const renderedLidAngle = useRef<number | null>(null);
@@ -109,25 +147,18 @@ export default function App() {
     { id: 'ethernet', label: 'Ethernet extender', installed: !!ethernet, available: true },
     { id: 'casters', label: 'Casters', installed: !!casters, available: true },
   ];
-  const accessoryCount = accessories.filter((item) => item.installed).length;
-  const accessoryPanel = (id: AccessoryId) => ({
-    id: 'accessory-panel-' + id,
-    hidden: selectedAccessory !== id,
-    className: 'accessory-detail',
-  });
-  const configurationSummaries: Record<ConfigurationSection, string> = {
-    desk: desk.name,
-    monitors: laptopOnly ? 'Laptop only' : presets[monitors.preset],
-    peripherals: active.keyboard && active.mouse ? 'Keyboard + mouse' : active.keyboard ? 'Keyboard' : active.mouse ? 'Mouse' : 'Keyboard & mouse',
-    accessories: accessoryCount ? accessoryCount + ' added' : 'Add-ons',
-    cables: active.powerStrip ? 'Power strip added' : (hasMonitor || active.speakerStands || active.boomArm) ? 'Routing shown' : 'Tray & power',
+
+  const panelTitle = selectedAccessory ? accessories.find(item=>item.id===selectedAccessory)?.label :
+    panel && panel in sections ? sections[panel as Section][0] :
+    panel==='library'?'My setups':panel==='info'?'Dimensions & sources':panel==='share'?'Share setup':panel==='view'?'View':'Cables & power';
+  const accessoryPanel = (id: AccessoryId) => ({hidden:selectedAccessory!==id,className:'accessory-detail'});
+  const sectionProps = (id: Target | "view") => ({hidden:panel!==id});
+  const add: Record<AccessoryId,()=>void> = {
+    riser:toggleRiser, mat:()=>{change({magpad:{}});setIsolate(false)}, pc:()=>changePcMount(defaultPcMount),
+    hanger:()=>changeHanger(defaultHanger), casters:()=>changeCasters({locked:true}), ethernet:()=>changeEthernet('right'),
+    boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchOff:undefined,ergoArchHeight:undefined}),
+    rgb:()=>change({magrgb:'purple'}),
   };
-  const sectionProps = (id: ConfigurationSection) => ({
-    id: 'configuration-' + id,
-    'aria-labelledby': 'configuration-card-' + id,
-    hidden: configurationSection !== id,
-    role: 'region',
-  });
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
   const { boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions } = active;
   const existingContact = useMemo(() =>
@@ -338,25 +369,28 @@ export default function App() {
     resetCamera();
   }
 
-  function choosePreset(preset: Preset | 'laptop') {
+  function choosePreset(preset: LayoutChoice) {
+    if (preset === (laptopOnly ? 'laptop' : monitors.preset)) {
+      setBrowsingLayouts(false);
+      return;
+    }
     const current = useStore.getState().active;
     const layout = preset === 'laptop' ? makeLaptopLayout() : makeLayout(preset, undefined, current.monitors.dualMount);
     const mountOnRiser = current.riser && supportsRiserMount(layout) && (
       current.monitors.mountSurface === 'riser' || checkChange(current, { ...current, monitors: layout })
     );
     if (!changeMonitors(mountOnRiser ? changeMountSurface(layout, 'riser') : layout)) return;
-    const reframe = !active.camera || (preset === 'empty' && active.view === 'mount');
-    if (reframe) change({ view: 'perspective', camera: undefined });
+    setBrowsingLayouts(false);
+    setPicked(undefined);
     setIsolate(false);
     setHideDisplays(false);
     setMonitorDragMode('position');
     setShowJaws(false);
     setSelectedScreen(0);
-    if (reframe) resetCamera();
   }
 
   function inspectMounts() {
-    monitorDialog.current?.close();
+
     setIsolate(false);
     setHideDisplays(true);
     setMonitorDragMode('position');
@@ -388,39 +422,52 @@ export default function App() {
 
   return (
     <>
-      <header className="site-header">
-        <div className="header-content">
-          <a className="identity" href="./">
-            <span className="identity-mark" aria-hidden="true"><i /><i /><i /></span>
-            <span>MAGNUS <span>Setup Builder</span></span>
-          </a>
-          <a className="header-link" href="#saved-setups" onClick={() => {
-            if (libraryPanel.current) libraryPanel.current.open = true;
-          }}>Saved setups</a>
-        </div>
+
+      <header className="bar">
+        <h1>MAGNUS <span>Studio</span></h1>
+        <button aria-label="My setups" onClick={()=>open(panel==='library'?undefined:'library')}>My Setup <ChevronDown size={16}/></button>
+        <div className="grow"/>
+        <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
+        <button aria-label="Redo" disabled={!future.length} onClick={()=>undo(true)}><Redo2/></button>
+        <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>Save</span></button>
+        <button className="primary" aria-label="Share" onClick={()=>open('share')}><Upload/><span>Share</span></button>
       </header>
       <main>
-        <h1 className="page-heading">Configure your desk</h1>
-        <div className="workspace">
-          <section className="controls" aria-label="Desk configuration">
-            <nav className="configuration-cards" aria-label="Configuration categories">
-              {configurationIds.map((id) => <button type="button" key={id} id={'configuration-card-' + id}
-                className="configuration-card" aria-expanded={configurationSection === id} aria-controls={'configuration-' + id}
-                onClick={() => setConfigurationSection(id)}>
-                <span className={'configuration-icon configuration-icon-' + id} aria-hidden="true" />
-                <span className="configuration-card-label">{configurationSections[id]}</span>
-                <span className="configuration-card-summary">{configurationSummaries[id]}</span>
-              </button>)}
-            </nav>
-            <div className="control-group configuration-panel" {...sectionProps('desk')}>
-              <label className="monitor-field"><span>Desk size</span>
-                <select value={deskId} onChange={(event) => changeSize(event.target.value as DeskId)}>
-                  {deskIds.map((id) => {
-                    const option = getDesk(id);
-                    return <option key={id} value={id}>{option.name} · {mmText(option.width)} × {option.depth} mm</option>;
-                  })}
-                </select>
-              </label>
+        <button className="views" onClick={()=>open(panel==='view'?undefined:'view')}><Box/> View <ChevronDown size={15}/></button>
+        <nav className="dock" aria-label="Configuration categories">
+          {(Object.keys(sections) as Section[]).map(id=>{
+            const [label,Icon]=sections[id];
+            return <button key={id} aria-expanded={category===id} onClick={()=>open(panel===id?undefined:id)}><Icon/>{label}</button>
+          })}
+        </nav>
+        {incoming && <div className="incoming">Open shared setup?
+          <button onClick={()=>{loadSetup(incoming);setIncoming(undefined);history.replaceState(null,'',location.pathname);open()}}>Open</button>
+          <button onClick={()=>{setIncoming(undefined);history.replaceState(null,'',location.pathname)}}>Cancel</button>
+        </div>}
+        <section hidden={!panel} className="controls" aria-label="Configuration">
+          <div className="panel-title">
+            {(selectedAccessory || panel==='cables') && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
+            <h2>{panelTitle}</h2>
+            <button aria-label="Close panel" onClick={()=>open()}><X/></button>
+          </div>
+          <div className="panel-body" key={panel}>
+            {panel==='share' && <>
+              <p className="secondary">This link includes your current desk and camera position.</p>
+              <input aria-label="Setup link" readOnly value={shareURL} onFocus={e=>e.target.select()}/>
+              <button className="button primary" onClick={async()=>{
+                try { await navigator.clipboard.writeText(shareURL);setNotice('Link copied') }
+                catch {setNotice('Select and copy the link above.')}
+              }}>{notice || 'Copy link'}</button>
+            </>}
+            {panel==='library' && <SetupLibrary saveRequest={saveRequest} onLoad={setup=>{loadSetup(setup);open()}}/>}
+            <div {...sectionProps('desk')}>
+              <div className="products">
+                {deskIds.map(id=><button key={id} aria-pressed={deskId===id} onClick={()=>changeSize(id)}>
+                  <img alt="" src={'/products/'+id+'.webp'}/>
+                  {getDesk(id).name}<small>{getDesk(id).width} × {getDesk(id).depth} mm</small>
+                  {deskId===id && <Check className="badge"/>}
+                </button>)}
+              </div>
               {desk.finishes.length > 1 && <fieldset className="finish-section">
                 <legend>Finish</legend>
                 <div className="finish-options">
@@ -433,18 +480,63 @@ export default function App() {
                   ))}
                 </div>
               </fieldset>}
+              <div className="viewer-readouts">
+                <span className="viewer-readout">Desk height <output>{mmText(height + casterRise(casters))} mm</output></span>
+                <span className="viewer-readout">Tray lid <output>{cover === 0 ? 'Closed' : cover === 100 ? 'Open' : cover + '%'}</output></span>
+
+              </div>
+              <button className="row" onClick={()=>open('info')}><Info/> Dimensions & sources</button>
             </div>
             <div className="control-group configuration-panel" {...sectionProps('monitors')}>
-              <label className="monitor-field"><span>Monitor layout</span>
-                <select value={laptopOnly ? 'laptop' : monitors.preset} onChange={(event) => choosePreset(event.target.value as Preset | 'laptop')}>
-                  {presetIds.map((preset) => <option key={preset} value={preset}>{presets[preset]}</option>)}
-                  <option value="laptop">Laptop only</option>
-                </select>
-              </label>
-              {!!monitors.screens.length && <button type="button" className="button settings-button"
-                onClick={() => monitorDialog.current?.showModal()} aria-haspopup="dialog">
-                Monitor settings
-              </button>}
+              <MonitorLayouts current={laptopOnly ? 'laptop' : monitors.preset} browsing={browsingLayouts}
+                browse={() => { setBrowsingLayouts(true); setMonitorDragMode('position'); setPicked(undefined); }}
+                choose={choosePreset} />
+              {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
+          <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
+            selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors} hideDisplays={hideDisplays}
+            mountOptions={<>
+          {offersDualMount(monitors.preset) && <label className="monitor-field"><span>Monitor arms</span>
+            <select value={monitors.dualMount ?? 'shared'} onChange={(event) =>
+              changeMonitors(changeDualMount(monitors, event.target.value === 'separate' ? 'separate' : undefined))}>
+              <option value="shared">Dual arm · shared clamp</option>
+              <option value="separate">Two Single arms · separate clamps</option>
+            </select>
+          </label>}
+          {monitors.screens.some((_, index) => {
+            const { mount } = screenRig(monitors, index, deskId, riser);
+            return mount === 'single' || mount === 'dual';
+          }) && <label className="monitor-field"><span>Monitor arm finish</span>
+            <AccessoryFinish value={active.armFinish} onChange={(armFinish) => change({ armFinish })} />
+          </label>}
+            </>}
+            adjustmentOptions={<>
+              <div className="modes">
+                {!isolate && !hideDisplays && screenIndices.length > 1 && (monitorDragMode === 'position' || monitorDragMode === 'slide') &&
+                  <button type="button" className="button button-small snap-toggle" aria-label="Auto-snap monitors" aria-pressed={dragSnap}
+                    onClick={() => { setDragSnap((enabled) => !enabled); setSnapStatus(''); }}>Auto-snap {dragSnap ? 'on' : 'off'}</button>}
+                {!isolate && !!monitors.screens.length && monitorDragMode !== 'fine' &&
+                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'slide'}
+                    onClick={() => setMonitorDragMode((mode) => mode === 'slide' ? 'position' : 'slide')}>Slide mount</button>}
+                {!isolate && !hideDisplays && !!monitors.screens.length && monitorDragMode !== 'fine' &&
+                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'aim'}
+                    onClick={() => setMonitorDragMode((mode) => mode === 'aim' ? 'position' : 'aim')}>Aim displays</button>}
+                {monitorDragMode === 'fine' && <button type="button" className="button button-small button-primary"
+                  onClick={() => setMonitorDragMode('position')}>Done adjusting</button>}
+              </div>
+                {!isolate && !!monitors.screens.length && monitorDragMode === 'position' && !hideDisplays && <span className="viewer-hint">{screenIndices.length > 1 && dragSnap ? 'Drag a screen near alignment to snap to another.' :
+                  <>Drag a {hasLaptop ? 'device' : 'screen'} to position it or a clamp to slide it.</>}</span>}
+                {monitorDragMode === 'slide' && <span className="viewer-hint">Drag an arm or clamp to slide the mount.{!hideDisplays && ' Drag a screen to position it.'}</span>}
+                {monitorDragMode === 'aim' && !hideDisplays &&
+                  <span className="viewer-hint">Drag sideways to swivel the display.</span>}
+                {monitorDragMode === 'fine' && <span className="viewer-hint">Fine adjustments</span>}
+            </>}
+            onToggleDisplays={() => setHideDisplays((value) => !value)} onInspect={inspectMounts}
+            onFineAdjustments={() => {
+
+              if (isolate) showIsolation();
+              setMonitorDragMode('fine');
+              previewRef.current?.scrollIntoView({ block: 'nearest' });
+            }} />
               {screenIndices.length > 1 && <details className="monitor-alignment">
                 <summary>Align monitors</summary>
                 <div className="monitor-fields">
@@ -478,6 +570,7 @@ export default function App() {
                     }}>{alignmentOptions[id].label}</button>)}
                 </div>
               </details>}
+              </div>}
             </div>
             <div className="control-group accessory-control configuration-panel" {...sectionProps('peripherals')}>
               <label className="monitor-field stacked-field"><span>Keyboard</span>
@@ -490,18 +583,17 @@ export default function App() {
               <label><input type="checkbox" checked={!!active.mouse} onChange={(event) =>
                 change({ mouse: event.target.checked ? true : undefined })} /> {mouseSpec.name}</label>
             </div>
-            <div className="control-group accessory-control configuration-panel" {...sectionProps('accessories')}>
-              <div className="accessory-picker" aria-label="Choose an accessory">
-                {accessories.map(({ id, label, installed, available }) => <button type="button" key={id}
-                  className="accessory-card" aria-expanded={selectedAccessory === id} aria-controls={'accessory-panel-' + id}
-                  onClick={() => setSelectedAccessory(selectedAccessory === id ? undefined : id)}>
-                  <span className={'accessory-symbol accessory-symbol-' + id} aria-hidden="true" />
-                  <span className="accessory-card-name">{label}</span>
-                  {(installed || !available) && <span className="accessory-card-state" data-installed={installed}>
-                    {installed ? 'Added' : 'Unavailable'}
-                  </span>}
-                </button>)}
+
+            {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
+              <div className="products">
+                {accessories.filter(item=>categories[item.id]===panel).map(({id,label,installed,available})=>
+                  <button key={id} onClick={()=>{open(id);if(!installed && available)add[id]()}}>
+                    <img alt="" src={'/products/'+id+'.webp'}/>{label}
+                    {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
+                  </button>)}
               </div>
+              {panel==='accessories' && <button className="row" onClick={()=>open('cables')}><Cable/> Cables & power</button>}
+            </>}
               <div {...accessoryPanel('riser')}>
                 <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>
                 {riser && <div className="accessory-detail-options">
@@ -655,7 +747,6 @@ export default function App() {
                   </select>
                 </label>}
               </div>
-            </div>
             <div className="control-group accessory-control configuration-panel" {...sectionProps('cables')}>
               <label><input type="checkbox" checked={!!active.powerStrip} onChange={(event) => {
                 const checked = event.target.checked;
@@ -671,62 +762,16 @@ export default function App() {
               {(active.powerStrip || hasMonitor || active.speakerStands || active.boomArm) && <button type="button" className="button button-small"
                 onClick={() => { setIsolate(false); showView('tray'); }}>Inspect tray</button>}
             </div>
-          </section>
-          <section className="viewer" aria-label="Desk preview" ref={previewRef}>
-            <div className="viewer-header">
-              <h2>3D preview</h2>
-              <div className="viewer-toolbar">
-                <label className="monitor-field camera-field"><span>View</span>
-                  <select value={visibleView} onChange={(event) => { setIsolate(false); showView(event.target.value as View); }}>
-                    {(Object.keys(viewLabels) as View[]).filter((view) =>
-                      view !== 'mount' || visibleView === 'mount' || monitors.screens.length > 0 || riser).map((view) =>
-                      <option key={view} value={view}>{viewLabels[view]}</option>)}
-                  </select>
-                </label>
+
+            <div {...sectionProps('view')}>
+              <div className="views-grid">
+                {(Object.keys(viewLabels) as View[]).filter(view=>view!=='mount'||monitors.screens.length||riser).map(view=>
+                  <button className="button" key={view} aria-pressed={view===visibleView} onClick={()=>{setIsolate(false);showView(view);open()}}>{viewLabels[view]}</button>)}
+              </div>
                 <button type="button" className="button button-small" aria-label="Reset camera"
                   onClick={() => { if (!isolate) change({ camera: undefined }); resetCamera(); }}>Reset</button>
-                {!isolate && !hideDisplays && screenIndices.length > 1 && (monitorDragMode === 'position' || monitorDragMode === 'slide') &&
-                  <button type="button" className="button button-small snap-toggle" aria-label="Auto-snap monitors" aria-pressed={dragSnap}
-                    onClick={() => { setDragSnap((enabled) => !enabled); setSnapStatus(''); }}>Auto-snap {dragSnap ? 'on' : 'off'}</button>}
-                {!isolate && !!monitors.screens.length && monitorDragMode !== 'fine' &&
-                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'slide'}
-                    onClick={() => setMonitorDragMode((mode) => mode === 'slide' ? 'position' : 'slide')}>Slide mount</button>}
-                {!isolate && !hideDisplays && !!monitors.screens.length && monitorDragMode !== 'fine' &&
-                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'aim'}
-                    onClick={() => setMonitorDragMode((mode) => mode === 'aim' ? 'position' : 'aim')}>Aim displays</button>}
-                {monitorDragMode === 'fine' && <button type="button" className="button button-small button-primary"
-                  onClick={() => setMonitorDragMode('position')}>Done adjusting</button>}
-              </div>
-            </div>
-            <div className="scene">
-              <ViewportBoundary>
-                <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
-                  <DeskScene setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode} dragSnap={dragSnap}
-                    showJaws={visibleView === 'mount' && showJaws}
-                    cameraReset={cameraReset} onCameraChange={saveCamera} onAdjustment={saveAdjustment}
-                    renderedLidAngle={renderedLidAngle} setupLoad={setupLoad}
-                    onContact={reportContact} onLidMoving={reportLidMoving} />
-                </Suspense>
-              </ViewportBoundary>
-              {(visibleView === 'tray' || visibleView === 'mount' || hideDisplays) && <div className="scene-tools">
-                {visibleView === 'tray' && <button type="button" className="button" aria-pressed={isolate}
-                  onClick={showIsolation}>{isolate ? 'Show full desk' : 'Isolate tray'}</button>}
-                {visibleView === 'mount' && <button type="button" className="button" aria-pressed={showJaws}
-                  onClick={() => setShowJaws((value) => !value)}>{showJaws ? 'Exit cutaway' : 'Show clamp jaws'}</button>}
-                {hideDisplays && !isolate && <button type="button" className="button" onClick={() => setHideDisplays(false)}>Show displays</button>}
-              </div>}
-            </div>
-            <div className="viewer-footer">
-              <div className="viewer-readouts">
-                <span className="viewer-readout">Desk height <output>{mmText(height + casterRise(casters))} mm</output></span>
-                <span className="viewer-readout">Tray lid <output>{cover === 0 ? 'Closed' : cover === 100 ? 'Open' : cover + '%'}</output></span>
-                {!isolate && !!monitors.screens.length && monitorDragMode === 'position' && !hideDisplays && <span className="viewer-hint">{screenIndices.length > 1 && dragSnap ? 'Drag a screen near alignment to snap to another.' :
-                  <>Drag a {hasLaptop ? 'device' : 'screen'} to position it or a clamp to slide it.</>}</span>}
-                {monitorDragMode === 'slide' && <span className="viewer-hint">Drag an arm or clamp to slide the mount.{!hideDisplays && ' Drag a screen to position it.'}</span>}
-                {monitorDragMode === 'aim' && !hideDisplays &&
-                  <span className="viewer-hint">Drag sideways to swivel the display.</span>}
-                {monitorDragMode === 'fine' && <span className="viewer-hint">Fine adjustments</span>}
-              </div>
+
+              {document.fullscreenEnabled && <button className="button" onClick={()=>{open();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}}><Maximize size={15}/> Fullscreen</button>}
               <details className="drag-help">
                 <summary>Drag controls</summary>
                 <ul>
@@ -743,41 +788,10 @@ export default function App() {
                   <li>Drag the background to orbit. Scroll or pinch to zoom. Right-drag or use two fingers to pan.</li>
                 </ul>
               </details>
-              <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
-                snapStatus && dragSnap && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
+
+              <button className="row" onClick={()=>open('info')}><Info/> Dimensions & sources</button>
             </div>
-          </section>
-        </div>
-        <dialog ref={monitorDialog} className="dialog monitor-dialog" aria-labelledby="monitor-heading">
-          <div className="section-line dialog-heading">
-            <h2 id="monitor-heading">Monitor settings</h2>
-            <button type="button" className="button button-small" onClick={() => monitorDialog.current?.close()} autoFocus>Done</button>
-          </div>
-          {offersDualMount(monitors.preset) && <label className="monitor-field"><span>Monitor arms</span>
-            <select value={monitors.dualMount ?? 'shared'} onChange={(event) =>
-              changeMonitors(changeDualMount(monitors, event.target.value === 'separate' ? 'separate' : undefined))}>
-              <option value="shared">Dual arm · shared clamp</option>
-              <option value="separate">Two Single arms · separate clamps</option>
-            </select>
-          </label>}
-          {monitors.screens.some((_, index) => {
-            const { mount } = screenRig(monitors, index, deskId, riser);
-            return mount === 'single' || mount === 'dual';
-          }) && <label className="monitor-field"><span>Monitor arm finish</span>
-            <AccessoryFinish value={active.armFinish} onChange={(armFinish) => change({ armFinish })} />
-          </label>}
-          <MonitorEditor key={monitors.preset} layout={monitors} deskId={deskId} riser={riser}
-            selected={selectedScreen} onSelect={setSelectedScreen} changeLayout={changeMonitors} hideDisplays={hideDisplays} status={status || ''}
-            onToggleDisplays={() => setHideDisplays((value) => !value)} onInspect={inspectMounts}
-            onFineAdjustments={() => {
-              monitorDialog.current?.close();
-              if (isolate) showIsolation();
-              setMonitorDragMode('fine');
-              previewRef.current?.scrollIntoView({ block: 'nearest' });
-            }} />
-        </dialog>
-        <details className="measurements disclosure">
-          <summary>Dimensions & sources</summary>
+            {panel==='info' && <div className="measurements">
           {(active.boomArm || active.speakerStands) && <details>
             <summary>Boom arm and speaker stand specifications</summary>
             {active.boomArm && <p className="secondary">Secretlab lists boom arm reach up to {boomSpec.horizontalReach} mm horizontally and {boomSpec.verticalReach} mm vertically.
@@ -903,12 +917,40 @@ export default function App() {
             <p className="secondary">Side rails and mounting blocks partly enclose the tray ends. Secretlab shows <a href={evidence.sideChannels} target="_blank" rel="noreferrer">cable channels on both sides</a>. The preview represents those openings with estimated geometry.</p>
             <p className="secondary">Compare the <a href={evidence.revisedAssembly} target="_blank" rel="noreferrer">side finishing caps</a> and the <a href={evidence.whiteCollection} target="_blank" rel="noreferrer">closed lid and cable slot in Secretlab’s photos</a>.</p>
           </details>
-        </details>
-        <details className="library disclosure" id="saved-setups" ref={libraryPanel}>
-          <summary>Saved setups</summary>
-          <SetupLibrary onLoad={loadSetup} />
-        </details>
         <footer>Independent configurator for Secretlab MAGNUS Pro desks.</footer>
+
+            </div>}
+          </div>
+        </section>
+          <section className="viewer" onClick={event => { if (event.target === event.currentTarget) open(); }} aria-label="Desk preview" ref={previewRef}>
+            <div className="scene">
+              <ViewportBoundary>
+                <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
+                  <DeskScene selection={picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
+                      if(target!==panel) open(target);
+                      setPicked(target);
+                      if (target === 'monitors') {
+                        setBrowsingLayouts(false);
+                        if (index !== undefined) setSelectedScreen(index);
+                      }
+                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode} dragSnap={dragSnap}
+                    showJaws={visibleView === 'mount' && showJaws}
+                    cameraReset={cameraReset} onCameraChange={saveCamera} onAdjustment={saveAdjustment}
+                    renderedLidAngle={renderedLidAngle} setupLoad={setupLoad}
+                    onContact={reportContact} onLidMoving={reportLidMoving} />
+                </Suspense>
+              </ViewportBoundary>
+              {(visibleView === 'tray' || visibleView === 'mount' || hideDisplays) && <div className="scene-tools">
+                {visibleView === 'tray' && <button type="button" className="button" aria-pressed={isolate}
+                  onClick={showIsolation}>{isolate ? 'Show full desk' : 'Isolate tray'}</button>}
+                {visibleView === 'mount' && <button type="button" className="button" aria-pressed={showJaws}
+                  onClick={() => setShowJaws((value) => !value)}>{showJaws ? 'Exit cutaway' : 'Show clamp jaws'}</button>}
+                {hideDisplays && !isolate && <button type="button" className="button" onClick={() => setHideDisplays(false)}>Show displays</button>}
+              </div>}
+            </div>
+              <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
+                snapStatus && dragSnap && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
+          </section>
       </main>
     </>
   );

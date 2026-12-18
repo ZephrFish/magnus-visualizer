@@ -142,11 +142,13 @@ function Vesa({ screen, heavy, color }: { screen: Monitor; heavy: boolean; color
 function panelGeometry(width: number, height: number, front: number, back: number, radius: number) {
   const segments = radius ? 32 : 1;
   const points: number[] = [];
+  const uv: number[] = [];
   const indices: number[] = [];
   for (let i = 0; i <= segments; i++) {
     const x = width * (i / segments - 0.5);
     const bend = curveDepth(x, radius);
     for (const [y, z] of [[-height / 2, front], [height / 2, front], [height / 2, back], [-height / 2, back]]) {
+      uv.push(i / segments, y / height + 0.5);
       points.push(mm(x), mm(y), mm(z + bend));
     }
   }
@@ -161,11 +163,33 @@ function panelGeometry(width: number, height: number, front: number, back: numbe
   const end = segments * 4;
   indices.push(0, 1, 2, 0, 2, 3, end, end + 2, end + 1, end, end + 3, end + 2);
   const geometry = new BufferGeometry();
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
+
+// Two luminous curves meet at the panel edges, including on adjacent screens.
+const wallpaper = {
+  vertexShader: `varying vec2 point;
+    void main() {
+      point = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `varying vec2 point;
+    void main() {
+      float x = point.x * 6.283185;
+      float y = point.y - 0.5;
+      float a = abs(y - 0.18*sin(x));
+      float b = abs(y + 0.13*sin(x) + 0.04*cos(x));
+      float glow = exp(-13.0*a) + 0.65*exp(-15.0*b);
+      vec3 color = vec3(0.004,0.011,0.024) + vec3(0.045,0.23,0.55)*glow;
+      color += vec3(0.44,0.65,0.82)*(exp(-160.0*a)+0.6*exp(-120.0*b));
+      gl_FragColor = vec4(color, 1.0);
+      #include <colorspace_fragment>
+    }`,
+};
 
 function Display({ screen, index, highlighted, fineAdjustments }: {
   screen: Monitor; index: number; highlighted: boolean; fineAdjustments: boolean;
@@ -185,9 +209,9 @@ function Display({ screen, index, highlighted, fineAdjustments }: {
       userData={{ dragIndex: index, dragSection: 'screen', rotationCorner: [mm(width / 2 - 70), mm(height / 2 - 70)] }}
       position={metres([-screen.offsetX, -screen.offsetY,
       headOffset - curveDepth(screen.offsetX, screen.radius)])}>
-      <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color="#25272b" roughness={0.72} /></mesh>
+      <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color={highlighted ? "#3288ff" : "#25272b"} roughness={0.72} /></mesh>
       <mesh geometry={face} receiveShadow>
-        <meshStandardMaterial color={highlighted ? '#263c42' : ink.panel} roughness={0.42} emissive="#101b23" emissiveIntensity={0.62} />
+        <shaderMaterial {...wallpaper} />
       </mesh>
       {fineAdjustments && <group position={metres([width / 2 - 22, height / 2 - 22, curveDepth(width / 2 - 22, screen.radius) + screen.depth / 2])}
         userData={{ dragIndex: index, dragSection: 'rotation' }}>

@@ -1,7 +1,7 @@
 import type { SnapGuide } from './monitorSnap';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { Color, MathUtils, Shape, Vector3, type Group } from 'three';
+import { Box3, Box3Helper, PCFShadowMap, Mesh, Raycaster, Vector2, MathUtils, Shape, Vector3, type Group } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { finishes, getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, integratedOutletFace, legGeometry, mm, preview, sideFrameGeometry, trayGeometry } from './geometry';
@@ -25,7 +25,12 @@ import { ethernetDrawing, ethernetGeometry, ethernetSpec, type EthernetExtender 
 
 import { pcMountGeometry } from './pcMount';
 
+import { productNames, type Target } from './studio';
+
 interface SceneProps {
+  onPick: (target?: Target, index?: number) => void;
+  selection?: Target;
+  selectedScreen: number;
   setup: Setup;
   isolate: boolean;
   hideDisplays: boolean;
@@ -215,7 +220,7 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSn
   });
 
   return (
-    <group>
+    <group name="desk">
       {!isolate && casters && [-1, 1].flatMap((side) => levelerPositions.map(({ end, z }) =>
         <CasterScene key={side + '/' + end} x={side * layout.legCenterX} z={z} end={end}
           locked={casters.locked} />))}
@@ -430,12 +435,12 @@ export function cameraFor(view: View, setup: Setup, aspect: number): CameraPose 
   const desk = getDesk(setup.deskId);
   const y = mm(setup.height + casterRise(setup.casters));
   const widthFactor = desk.width / 1500;
-  const framing = Math.max(1, 1.15 / Math.max(aspect, 0.58));
+  const framing = Math.max(1, 1.33 / aspect);
   const distance = widthFactor * framing;
   const screens = setup.monitors.screens.length > 0;
   const tall = setup.monitors.preset === 'quad' || setup.monitors.preset === 'stacked';
   const focus = screens ? (tall ? 0.77 : 0.58) : 0.52;
-  const viewDistance = screens ? distance * (tall ? 1.33 : 1.22) : distance;
+  const viewDistance = screens ? distance * (tall ? 1.42 : 1.26) : distance * 1.04;
   switch (view) {
     case 'front': return { position: [0, y + 0.48, 2.6 * viewDistance], target: [0, screens ? y + 0.05 : y * 0.55, 0] };
     case 'rear': return { position: [0, y + 0.53, -2.65 * viewDistance], target: [0, screens ? y + 0.05 : y * 0.63, 0] };
@@ -449,17 +454,17 @@ export function cameraFor(view: View, setup: Setup, aspect: number): CameraPose 
       return { position: [0.43 * distance, y + 0.87 * distance, edge - 0.65 * distance], target: [0, y + 0.035, edge + 0.04] };
     }
     case 'perspective': return {
-      position: [1.48 * viewDistance, y + 0.99 * viewDistance, 2.05 * viewDistance],
-      target: [0, screens ? y + (focus - 0.59) : y * focus, 0],
+      position: [-1.15 * viewDistance, y + 0.75 * viewDistance, 2.06 * viewDistance],
+      target: [0, screens ? y + (focus - 0.70) : y * focus, 0],
     };
   }
 }
 
-function CameraRig({ setup, cameraReset, onCameraChange }: Pick<SceneProps, 'setup' | 'cameraReset' | 'onCameraChange'>) {
+function CameraRig({ setup, cameraReset, onCameraChange, frame }: Pick<SceneProps, 'setup' | 'cameraReset' | 'onCameraChange'> & { frame: RefObject<HTMLDivElement | null> }) {
   const { camera, gl, size, invalidate } = useThree();
   const controls = useMemo(() => new OrbitControls(camera), [camera]);
-  const latest = useRef({ setup, aspect: 1 });
-  latest.current = { setup, aspect: size.width / size.height };
+  const latest = useRef(setup);
+  latest.current = setup;
 
   useEffect(() => {
     controls.connect(gl.domElement);
@@ -479,49 +484,115 @@ function CameraRig({ setup, cameraReset, onCameraChange }: Pick<SceneProps, 'set
     };
   }, [camera, controls, gl, onCameraChange]);
 
+  // Project into a stable area clear of the dock and panels, while allowing
+  // orbit and pan across every exposed pixel when the controls are closed.
+  const framedAspect = useRef(0);
+  useLayoutEffect(() => {
+    const area = frame.current;
+    if (!area || !('isPerspectiveCamera' in camera)) return;
+    const { width, height } = size;
+    const w = Math.max(1, area.clientWidth);
+    const h = Math.max(1, area.clientHeight);
+    const aspect = w / h;
+    if (framedAspect.current === 0) framedAspect.current = Math.min(aspect, 1.33);
+    camera.zoom = (h / height) * Math.min(1, aspect / framedAspect.current);
+    camera.setViewOffset(width, height, (width - w) / 2 - area.offsetLeft,
+      (height - h) / 2 - area.offsetTop, width, height);
+  }, [camera, frame, size.width, size.height, cameraReset]);
+
   // Only an explicit reset or view change reapplies the preset to the live camera.
   useLayoutEffect(() => {
-    const { setup: current, aspect } = latest.current;
+    const current = latest.current;
+    const area = frame.current;
+    const aspect = area ? area.clientWidth / Math.max(1, area.clientHeight) : 1;
     const pose = current.camera ?? cameraFor(current.view, current, aspect);
     camera.position.set(...pose.position);
     controls.target.set(...pose.target);
     camera.lookAt(new Vector3(...pose.target));
     controls.update();
     invalidate();
-  }, [camera, cameraReset, controls, invalidate]);
+  }, [camera, cameraReset, controls, frame, invalidate]);
 
   return null;
 }
 
+function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisplays }: SceneProps) {
+  const { gl, scene, camera } = useThree();
+  const callback = useRef(onPick);
+  callback.current = onPick;
+  useEffect(() => {
+    const canvas = gl.domElement;
+    let start: PointerEvent | undefined;
+    function down(e: PointerEvent) { start = e.isPrimary && e.button === 0 ? e : undefined; }
+    function up(e: PointerEvent) {
+      if (!start || start.pointerId !== e.pointerId || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>4) return;
+      const rect = canvas.getBoundingClientRect();
+      const ray = new Raycaster();
+      ray.setFromCamera(new Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
+      const hit = ray.intersectObject(scene.getObjectByName('desk')!).find(({object})=>object instanceof Mesh && object.visible);
+      let index: number | undefined;
+      for (let node = hit?.object; node; node = node.parent ?? undefined) {
+        if (node.name.startsWith('screen-arm-')) index = Number(node.name.slice(11))-1;
+        if (node.userData.dragSection === 'lid') return callback.current('cables');
+        if (productNames[node.name]) return callback.current(productNames[node.name],index);
+      }
+      callback.current(hit ? 'desk' : undefined);
+    }
+    canvas.addEventListener('pointerdown',down,true);
+    canvas.addEventListener('pointerup',up,true);
+    return () => {
+      canvas.removeEventListener('pointerdown',down,true);
+      canvas.removeEventListener('pointerup',up,true);
+    };
+  },[gl,scene,camera]);
+  useEffect(()=>{
+    if (!selection || selection==='desk' || isolate) return;
+    const root = selection==='monitors' ? scene.getObjectByName('screen-arm-'+(selectedScreen+1)) : scene;
+    const names = selection==='monitors' ? ['generic-monitor-housing'] : Object.keys(productNames).filter(name=>productNames[name]===selection);
+    const helpers = names.flatMap(name=>{
+      const part = root?.getObjectByName(name);
+      if (!part) return [];
+      const helper = new Box3Helper(new Box3(),0x378aff);
+      helper.onBeforeRender = () => { helper.box.setFromObject(part); };
+      helper.box.setFromObject(part);
+      scene.add(helper);
+      return [helper];
+    });
+    return ()=>helpers.forEach(helper=>{scene.remove(helper);helper.dispose()});
+  },[selection,selectedScreen,scene,setup,hideDisplays,isolate]);
+  return null;
+}
+
 function Studio() {
-  const [gridMajor, gridMinor] = useMemo(() => [new Color('#899693'), new Color('#a1afac')], []);
+
   return <>
-    <color attach="background" args={['#b4c0bd']} />
-    <fog attach="fog" args={['#b4c0bd', 3.8, 9.5]} />
     <ambientLight intensity={1.14} />
     <hemisphereLight args={['#ffffff', '#b1bec7', 1.55]} />
     <directionalLight position={[-2.6, 4.7, 2.8]} intensity={2.35} castShadow
-      shadow-mapSize={[1536, 1536]} shadow-camera-near={0.1} shadow-camera-far={10}
+      shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-camera-near={0.1} shadow-camera-far={10}
       shadow-camera-left={-2.7} shadow-camera-right={2.7} shadow-camera-top={2.3}
       shadow-camera-bottom={-2.3} shadow-normalBias={0.016} />
-    <directionalLight position={[2, 2.4, -2.3]} color="#edf4ff" intensity={1.4} />
+    <directionalLight position={[2, 2.4, -2.3]} color="#edf4ff" intensity={1.65} />
     <directionalLight position={[3.4, 1.5, 3.4]} color="#fff6ec" intensity={0.85} />
     <directionalLight position={[-1.4, -1.8, 1.9]} color="#e9f2ff" intensity={0.55} />
     <mesh rotation-x={-Math.PI / 2} position-y={-0.003} receiveShadow>
       <planeGeometry args={[160, 160]} />
-      <meshStandardMaterial color="#aebcb9" roughness={1} />
+      <shadowMaterial transparent opacity={0.22} />
     </mesh>
-    <gridHelper args={[16, 64, gridMajor, gridMinor]} position-y={-0.001} />
+
   </>;
 }
 
 export default function DeskScene(props: SceneProps) {
-  return (
-    <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 36, near: 0.02, far: 30 }}
+  const frame = useRef<HTMLDivElement>(null);
+  return <>
+    <div className="camera-frame" ref={frame} aria-hidden />
+    <Canvas shadows={{type:PCFShadowMap}} dpr={[1, 1.5]} camera={{ fov: 36, near: 0.02, far: 30 }}
       fallback={<div className="scene-message">3D preview requires WebGL 2. Dimensions remain available.</div>}>
       <Studio />
+      <Selection {...props} />
       <Desk {...props} />
-      <CameraRig {...props} />
+      <CameraRig {...props} frame={frame} />
     </Canvas>
-  );
+  </>;
 }

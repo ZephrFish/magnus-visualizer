@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { getDesk } from './catalog';
 import { useStore } from './store';
 import { MAX_FILE_BYTES, parseSetup, type NamedSetup, type Setup } from './setup';
@@ -17,7 +17,7 @@ function exportSetup(setup: Setup, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function SetupLibrary({ onLoad }: { onLoad: (setup: Setup) => void }) {
+export default function SetupLibrary({ onLoad, saveRequest }: { saveRequest: number; onLoad: (setup: Setup) => void }) {
   const { active, named, storageAvailable, save, rename, remove } = useStore();
   const [action, setAction] = useState<Action | null>(null);
   const [name, setName] = useState('');
@@ -31,6 +31,10 @@ export default function SetupLibrary({ onLoad }: { onLoad: (setup: Setup) => voi
     setAction(next);
     dialog.current?.showModal();
   }
+
+  useEffect(() => {
+    if (saveRequest) start({ type: 'save' });
+  }, [saveRequest]);
 
   function submit(event: FormEvent) {
     event.preventDefault();

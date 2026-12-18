@@ -12,7 +12,8 @@ interface Props {
   selected: number;
   onSelect: (index: number) => void;
   changeLayout: (layout: MonitorLayout) => boolean;
-  status: string;
+  mountOptions: ReactNode;
+  adjustmentOptions: ReactNode;
   hideDisplays: boolean;
   onToggleDisplays: () => void;
   onInspect: () => void;
@@ -49,7 +50,7 @@ function SelectField({ label, children, value, onChange }: {
 
 const numberLabel = (n: number) => Math.round(n).toLocaleString('en-US');
 
-export default function MonitorEditor({ layout, deskId, riser, selected, onSelect, changeLayout, status, hideDisplays,
+export default function MonitorEditor({ layout, deskId, riser, selected, onSelect, changeLayout, mountOptions, adjustmentOptions, hideDisplays,
   onToggleDisplays, onInspect, onFineAdjustments }: Props) {
   const [error, setError] = useState('');
   const index = Math.min(selected, layout.screens.length - 1);
@@ -59,6 +60,7 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
   const mount = mountSpecs[rig.mount];
   const { width, height } = screenSize(screen);
   const warnings = screen.laptop ? [] : fitWarnings(screen, rig.mount);
+  const sizeOutsideRange = !screen.laptop && (screen.diagonal < mount.minSize || screen.diagonal > mount.maxSize);
 
   function update(values: Partial<Monitor>) {
     const next = { ...screen, ...values };
@@ -69,14 +71,6 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
   }
 
   return <div className="monitor-editor">
-      <div className="monitor-tools">
-        <button type="button" className="button" aria-pressed={hideDisplays} onClick={onToggleDisplays}>
-          {hideDisplays ? 'Show displays' : 'Hide displays'}
-        </button>
-        <button type="button" className="button" onClick={onInspect}>Inspect clamps</button>
-        <button type="button" className="button" onClick={onFineAdjustments}>Fine adjustments</button>
-      </div>
-    {status && <p className="movement-status">{status}</p>}
     {layout.screens.length > 1 && <div className="monitor-tabs" role="group" aria-label="Screen to edit">
       {layout.screens.map((item, i) =>
         <button key={i} type="button" className="button" aria-pressed={i === index}
@@ -87,25 +81,19 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
     </div>}
     <div className="monitor-columns" key={index}>
       <div className="monitor-card">
-        <h3>{screen.laptop ? 'Laptop' : 'Display'}</h3>
-        {acceptsLaptop(rig.mount) && <SelectField label="Mounted device" value={screen.laptop ? 'laptop' : 'monitor'}
-          onChange={(value) => changeLayout(changeMountedDevice(layout, index, value === 'laptop'))}>
-          <option value="monitor">Monitor</option><option value="laptop">Laptop Mount Attachment</option>
-        </SelectField>}
         {screen.laptop ? <>
           <p className="secondary monitor-summary">{laptopSpec.width} × {laptopSpec.depth} mm tray · up to {laptopSpec.diagonal} in</p>
           <p className="secondary">Published load range {laptopSpec.minLoad}–{laptopSpec.maxLoad} kg. The generic laptop and the tray’s internal features are estimated. <a href={laptopSpec.manual} target="_blank" rel="noreferrer">Installation guide</a></p>
         </> : <>
-          <div className="monitor-fields">
-            <SelectField label="Starting size" value={sizes.includes(screen.diagonal as typeof sizes[number]) ? screen.diagonal : ''}
-              onChange={(value) => { if (value) update({ diagonal: Number(value) }); }}>
-              {!sizes.includes(screen.diagonal as typeof sizes[number]) && <option value="">Custom</option>}
-              {sizes.map((size) => <option key={size} value={size}>{size} in</option>)}
-            </SelectField>
-            <SelectField label="Aspect ratio" value={screen.ratio} onChange={(ratio) => update({ ratio: ratio as Ratio })}>
+          <div className="section-line"><strong>Screen size</strong><span>{screen.diagonal}″</span></div>
+          <div className="size-grid" role="group" aria-label="Screen size">
+            {sizes.map(size => <button className="button" key={size} aria-pressed={size === screen.diagonal}
+              onClick={() => update({ diagonal: size })}>{size}″</button>)}
+          </div>
+          {sizeOutsideRange && <p className="monitor-warnings" role="status">{warnings[0]}</p>}
+          <SelectField label="Aspect ratio" value={screen.ratio} onChange={(ratio) => update({ ratio: ratio as Ratio })}>
               {['16:9', '21:9', '32:9'].map((ratio) => <option key={ratio}>{ratio}</option>)}
             </SelectField>
-          </div>
           <p className="secondary monitor-summary">{numberLabel(width)} × {numberLabel(height)} mm housing
             {screen.width === null || screen.height === null ? ' · estimated' : ''}</p>
           <details>
@@ -129,7 +117,14 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
           </details>
         </>}
       </div>
-      <div className="monitor-card">
+      {error && <p role="alert" className="movement-status">{error}</p>}
+      <details className="monitor-fold">
+        <summary>Mount & device</summary>
+        {acceptsLaptop(rig.mount) && <SelectField label="Mounted device" value={screen.laptop ? 'laptop' : 'monitor'}
+          onChange={(value) => changeLayout(changeMountedDevice(layout, index, value === 'laptop'))}>
+          <option value="monitor">Monitor</option><option value="laptop">Laptop Mount Attachment</option>
+        </SelectField>}
+        {mountOptions}
         <h3>{mount.name}</h3>
         {!screen.laptop && layout.screens.length === 1 && <SelectField label="Mount model" value={layout.singleMount}
           onChange={(value) => { setError(''); changeLayout(changeSingleMount(layout, value === 'heavy' ? 'heavy' : 'single')); }}>
@@ -151,9 +146,20 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
           {!screen.laptop && (warnings.length > 0 ? <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
             : <p>Entered specs are within the published limits. Physical fit still needs checking.</p>)}
           {rig.clampedPosition && <p>Clamp position is limited by the desk edge in this preview.</p>}
-          {error && <p>{error}</p>}
+
         </div>
-      </div>
+      </details>
     </div>
+    <details className="monitor-fold">
+      <summary>{layout.screens.length > 1 ? 'Position & snapping' : 'Position'}</summary>
+      {adjustmentOptions}
+      <div className="monitor-tools">
+        <button type="button" className="button" aria-pressed={hideDisplays} onClick={onToggleDisplays}>
+          {hideDisplays ? 'Show displays' : 'Hide displays'}
+        </button>
+        <button type="button" className="button" onClick={onInspect}>Inspect clamps</button>
+        <button type="button" className="button" onClick={onFineAdjustments}>Fine adjustments</button>
+      </div>
+    </details>
   </div>;
 }
