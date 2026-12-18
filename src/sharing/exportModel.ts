@@ -1,3 +1,4 @@
+import { originalMaterial } from '../accessoryHover';
 import { wallpaperName } from '../monitorWallpaper';
 import {
   AdditiveBlending,
@@ -46,7 +47,7 @@ export function modelSnapshot(root: Object3D) {
   root.updateWorldMatrix(true, true);
   root.traverseVisible((node) => {
     if (!(node instanceof Mesh) || node.userData.dragHandle) return;
-    const source: Material = node.material;
+    const source = originalMaterial(node.material);
     if (!source.visible || source.opacity === 0 || source.blending === AdditiveBlending) return;
     let owner: Object3D = node;
     while (!owner.name && owner.parent && owner !== root) owner = owner.parent;

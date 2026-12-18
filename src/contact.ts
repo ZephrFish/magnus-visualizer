@@ -336,7 +336,7 @@ export function contacts(model: Model) {
     }
     fixed.push(...mountedParts);
   }
-  fixed.push(...pcBodies);
+  fixed.push(...pcBodies, ...speakerBodies(model));
   for (const [index, a] of moving.entries()) {
     if (a.kind !== 'clamp') record(a.name, 'floor', a.bounds.y - a.center.y - floorDepth);
     for (const b of fixed) if (checks(a, b)) record(a.name, b.name, overlap(a, b));
@@ -355,7 +355,7 @@ export function contacts(model: Model) {
     for (const b of fixed) if (b.kind === 'lid') record(a.name, b.name, overlap(a, b));
   }
   if (model.boomArm) {
-    const obstacles = [...fixed, ...riser, ...moving, ...speakerBodies(model)];
+    const obstacles = [...fixed, ...riser, ...moving];
     const boom = boomBodies(model);
     // A saved pose can put the capsule below the desktop with only the yoke
     // intersecting it. Measure upward clearance for the entire assembly.

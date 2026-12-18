@@ -3,7 +3,8 @@ import { foldedMicDrag, boomLimits, boomMount, boomPoints, boomRearSlots, bound,
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { productNames } from './studio';
-import { Box3, Box3Helper, Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
+import { highlightAccessory } from './accessoryHover';
+import { Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
 import { DESK_HEIGHT } from './catalog';
 import { armPoints, poses, screenRig, type Pose } from './monitors';
 import { dragArmPose, dragMonitorPose, type ArmSection } from './armDragPose';
@@ -99,17 +100,13 @@ export function useSceneDrag(
     let grip: Grip | null = null;
 
     // Use the same product groups as click selection, including non-draggable parts.
-    const outline = new Box3Helper(new Box3(), 0x80b6ff);
-    let outlined: Object3D | undefined;
+    let highlighted: Object3D | undefined;
+    let clearHighlight: (() => void) | undefined;
     function highlight(part?: Object3D) {
-      if (part === outlined) return;
-      outlined = part;
-      if (!part) {
-        outline.removeFromParent();
-        return;
-      }
-      outline.box.setFromObject(part);
-      scene.add(outline);
+      if (part === highlighted) return;
+      clearHighlight?.();
+      highlighted = part;
+      clearHighlight = part ? highlightAccessory(part) : undefined;
     }
 
     function cursor(next: Grip | null) {
@@ -117,7 +114,7 @@ export function useSceneDrag(
         grip = next;
         setHover(next);
       }
-      canvas.style.cursor = drag ? 'grabbing' : next ? 'grab' : outlined ? 'pointer' : initialCursor;
+      canvas.style.cursor = drag ? 'grabbing' : next ? 'grab' : highlighted ? 'pointer' : initialCursor;
     }
 
     function pick(event: PointerEvent) {
@@ -613,7 +610,6 @@ export function useSceneDrag(
       window.removeEventListener('keydown', keyDown, true);
       finish(false);
       highlight();
-      outline.dispose();
       canvas.style.cursor = initialCursor;
       setHover(null);
     };

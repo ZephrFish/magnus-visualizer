@@ -1,3 +1,4 @@
+import { highlightAccessory } from '../src/accessoryHover';
 import { expect, test } from 'vitest';
 import { BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import { monitorWallpaper } from '../src/monitorWallpaper';
@@ -37,4 +38,18 @@ test('monitor snapshots share an unlit sRGB texture with the bright crest above 
   const red = (v: number) => pixels[4 * (Math.floor(v * height) * width + width / 4)];
   expect(red(0.68)).toBeGreaterThan(150);
   expect(red(0.32)).toBeLessThan(80);
+});
+
+test('hover tints only the accessory and leaves exports and shared materials unchanged', () => {
+  const root = new Group();
+  const material = new MeshStandardMaterial({ color: '#282828' });
+  const part = new Mesh(new BoxGeometry(), material);
+  const other = new Mesh(part.geometry, material);
+  root.add(part, other);
+  const clear = highlightAccessory(part);
+  expect(part.material.color.equals(material.color)).toBe(false);
+  expect(other.material).toBe(material);
+  expect((modelSnapshot(root).children[0] as Mesh<BoxGeometry, MeshStandardMaterial>).material.color).toEqual(material.color);
+  clear();
+  expect(part.material).toBe(material);
 });
