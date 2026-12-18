@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getDesk } from '../catalog';
 import { useStore } from '../store';
-import { MAX_FILE_BYTES, parseSetup, type NamedSetup, type Setup } from '../setup';
+import type { NamedSetup, Setup } from '../setup';
 
 type Action = { type: 'save' } | { type: 'rename' | 'duplicate' | 'delete'; entry: NamedSetup };
 
@@ -16,7 +16,6 @@ export default function SetupLibrary({
   const [action, setAction] = useState<Action | null>(null);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
-  const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   function start(next: Action) {
@@ -50,25 +49,6 @@ export default function SetupLibrary({
       if (!input) return;
       input.setCustomValidity(error instanceof Error ? error.message : 'Unable to save the setup.');
       input.reportValidity();
-    }
-  }
-
-  async function importSetup(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    if (!selected) return;
-    try {
-      if (selected.size > MAX_FILE_BYTES) throw new Error('This file is too large to be a setup.');
-      let data: unknown;
-      try {
-        data = JSON.parse(await selected.text());
-      } catch {
-        throw new Error('Choose a valid JSON setup file.');
-      }
-      onLoad(parseSetup(data));
-      setMessage('Setup imported into the workspace.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not import this setup.');
     }
   }
 
@@ -131,19 +111,6 @@ export default function SetupLibrary({
           ))}
         </ul>
       )}
-      <div className="library-tools">
-        <input
-          ref={file}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={importSetup}
-          aria-label="Setup JSON file"
-        />
-        <button className="button" onClick={() => file.current?.click()}>
-          Import older setup
-        </button>
-      </div>
       <p className="feedback" role="status">
         {message}
       </p>

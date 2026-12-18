@@ -3,3 +3,13 @@ dist/
 coverage/
 .DS_Store
 .netlify/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+.claude/
+npm-debug.log*
+playwright-report/
+test-results/

@@ -73,7 +73,7 @@ h2 { font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
 }
 .accessory-detail-options { display: grid; gap: 10px; }
 .accessory-detail .secondary { margin: 0; }
-.library-tools, .saved-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.saved-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .button { background: var(--card); color: var(--ink); border: 1px solid var(--card-line); border-radius: var(--card-radius); min-height: var(--control-height); padding: 7px 11px; font-size: .85rem; font-weight: 580; line-height: 1.2; }
 .button:hover, .button[aria-pressed="true"] { background: #1c3454; border-color: #769c8c; }
 .button-small { min-height: 30px; padding: 6px 8px; font-size: .8rem; }
@@ -100,7 +100,6 @@ details .secondary { margin-top: 6px; }
   border: 1px solid var(--card-line); border-radius: var(--card-radius); background: var(--card); padding: 11px 12px; }
 .saved-entry > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .saved-entry .secondary { display: block; }
-.library-tools { margin-top: 14px; }
 .feedback { font-size: .85rem; margin-top: 8px; color: var(--accent); }
 .feedback:empty { margin: 0; }
 .dialog { width: min(420px, calc(100% - 28px)); border-radius: 12px; padding: 20px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); }

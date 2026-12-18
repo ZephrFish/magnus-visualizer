@@ -35,11 +35,20 @@ test('compact links keep exact camera coordinates and screen settings', () => {
   expect(sharedSetup('#s1.'+'A'.repeat(128000))).toBeUndefined();
 });
 
-test('cloning preserves an unsaved workspace and stores a separate copy', () => {
-  const before = {...defaultSetup,height:860};
-  useStore.setState({active:before,named:[]});
-  useStore.getState().cloneShared(defaultSetup);
-  const {named} = useStore.getState();
-  expect(named.map(entry=>entry.setup)).toEqual([before,defaultSetup]);
-  expect(named[1].setup.monitors).not.toBe(defaultSetup.monitors);
+test('cloning is temporary across edits, undo and redo until explicitly saved', () => {
+  const before = { ...defaultSetup, height: 860 };
+  const shared = { ...defaultSetup, monitors: makeLayout('dual') };
+  useStore.setState({ active: before, named: [], retained: undefined });
+  useHistory.setState({ past: [], future: [] });
+  const { load, change, save } = useStore.getState();
+  load(shared, 'clone');
+  expect(useStore.getState()).toMatchObject({ active: shared, named: [], retained: before });
+  travel('past');
+  expect(useStore.getState()).toMatchObject({ active: before, named: [], retained: undefined });
+  travel('future');
+  change({ height: 910 });
+  expect(useStore.getState()).toMatchObject({ retained: before, named: [] });
+  save('My copy');
+  expect(useStore.getState().retained).toBeUndefined();
+  expect(useStore.getState().named.map(entry => entry.setup)).toEqual([{ ...shared, height: 910 }]);
 });

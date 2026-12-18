@@ -78,7 +78,7 @@ export default function App() {
   const selectedAccessory = panel && panel in categories ? panel as AccessoryId : undefined;
   const category = selectedAccessory ? categories[selectedAccessory] : panel;
   const modelRef = useRef<Group>(null);
-  const [cloneError,setCloneError] = useState('');
+  const temporary = useStore(state => !!state.retained);
   const [incoming,setIncoming] = useState(()=>sharedSetup(location.hash));
   function open(next?: typeof panel) {
     if (next === 'share') {
@@ -364,8 +364,8 @@ export default function App() {
     resetCamera();
   }
 
-  function loadSetup(setup: Setup) {
-    load(setup);
+  function loadSetup(setup: Setup, mode?: 'clone') {
+    load(setup, mode);
     setSetupLoad((count) => count + 1);
     setMovementStatus('');
     setIsolate(false);
@@ -437,7 +437,6 @@ export default function App() {
     const dismiss = () => {
       history.replaceState(null,'',location.pathname + location.search);
       setIncoming(undefined);
-      setCloneError('');
       open();
     };
     return <>
@@ -445,18 +444,12 @@ export default function App() {
         <div className="grow"/>
         <button onClick={dismiss}>My workspace</button>
         <button className="primary" onClick={() => {
-          try {
-            useStore.getState().cloneShared(incoming);
-            loadSetup(incoming);
-            dismiss();
-            open('library');
-          } catch (error) {
-            setCloneError(error instanceof Error ? error.message : 'Unable to clone setup.');
-          }
+          loadSetup(incoming, 'clone');
+          dismiss();
         }}>Clone setup</button>
       </header>
       <main>
-        <div className="incoming" role="status">{cloneError || 'Shared setup · Preview'}</div>
+        <div className="incoming" role="status">Shared setup · Preview</div>
         <section className="viewer" aria-label="Shared desk preview"><div className="scene">
           <ViewportBoundary><Suspense fallback={<div className="scene-message">Loading shared setup…</div>}>
             <DeskScene key={location.hash} setup={incoming} readOnly selectedScreen={0} isolate={false}
@@ -482,7 +475,7 @@ export default function App() {
         <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
         <button aria-label="Redo" disabled={!future.length} onClick={()=>undo(true)}><Redo2/></button>
         <button aria-label="Shop this setup" title="Shop this setup" onClick={()=>open(panel==='shop'?undefined:'shop')}><ShoppingCart/><span>Shop</span></button>
-        <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>Save</span></button>
+        <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>{temporary ? 'Save copy' : 'Save'}</span></button>
         <button className="primary" aria-label="Share" onClick={()=>open('share')}><Upload/><span>Share</span></button>
       </header>
       <main>

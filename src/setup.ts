@@ -20,7 +20,6 @@ import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel,
 export const SCHEMA_VERSION = 20;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
-export const MAX_FILE_BYTES = 128_000;
 export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
 export type View = typeof views[number];
 
