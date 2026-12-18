@@ -41,14 +41,24 @@ export const desktopSpeakerSpec = {
   source: 'https://us.edifier.com/products/mr3',
 } as const;
 
-export function desktopSpeakerGeometry(active: boolean) {
-  const { width, height, cabinetDepth, activeDepth, platformOffset } = desktopSpeakerSpec;
+export const speakers = {
+  mr3: { ...desktopSpeakerSpec, poweredSide: 1 },
+  ora: { name: 'Kanto ORA', width: 100, height: 175, cabinetDepth: 141, activeDepth: 141,
+    poweredSide: 1, source: 'https://kantoaudio.com/en-ca/products/ora' },
+  a2: { name: 'Audioengine A2+ Wireless', width: 102, height: 152, cabinetDepth: 133, activeDepth: 133,
+    poweredSide: 0, source: 'https://audioengine.com/product-tech-specs/a2-wireless-computer-speakers/' },
+} as const;
+export type SpeakerModel = keyof typeof speakers;
+
+export function desktopSpeakerGeometry(active: boolean, model: SpeakerModel = 'mr3') {
+  const { width, height, cabinetDepth, activeDepth } = speakers[model];
+  const { platformOffset } = desktopSpeakerSpec;
   const depth = active ? activeDepth : cabinetDepth;
   return { size: [width, height, depth] as Point, at: [0, platformOffset + height / 2, (depth - cabinetDepth) / 2] as Point };
 }
 
 export type BoomSide = 'left' | 'right' | 'rear';
-export type BoomPose = { yaw: number; lower: number; upper: number };
+export type BoomPose = { yaw: number; lower: number; upper: number; fold?: number; micTilt?: number };
 export type SpeakerAim = { yaw: number; tilt: number };
 export const defaultBoomPose: BoomPose = { yaw: 0, lower: 74.5, upper: -26 };
 export const defaultSpeakerAim: SpeakerAim = { yaw: 0, tilt: 0 };
@@ -56,7 +66,14 @@ export const defaultSpeakerAim: SpeakerAim = { yaw: 0, tilt: 0 };
 export const boomLimits = { yaw: [-180, 180], lower: [15, 88], upper: [-65, 70] } as const;
 export const bound = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export function boomPoints({ yaw, lower, upper }: BoomPose) {
+// Estimated wrist travel leaves space for the rear connector beside the folded links.
+export const foldedTiltLimits = [-14, 25] as const;
+export function foldedMicDrag(start: BoomPose, dx: number, dy: number): BoomPose {
+  return { ...start, yaw: ((start.yaw + dx * 0.55 + 180) % 360 + 360) % 360 - 180,
+    micTilt: bound((start.micTilt ?? -10) + dy * 0.24, ...foldedTiltLimits) };
+}
+
+export function boomPoints({ yaw, lower, upper, fold = 0, micTilt = -10 }: BoomPose, longPlug = false) {
   const radians = Math.PI / 180;
   const base: Point = [0, 43, 21];
   function extend(from: Point, length: number, pitch: number): Point {
@@ -64,8 +81,14 @@ export function boomPoints({ yaw, lower, upper }: BoomPose) {
     return [from[0] + reach * Math.sin(yaw * radians), from[1] + length * Math.sin(pitch * radians),
       from[2] + reach * Math.cos(yaw * radians)];
   }
-  const elbow = extend(base, 427, lower);
-  return { base, elbow, tip: extend(elbow, 352, upper) };
+  // Photo estimate from Secretlab boom-arm-feature-01: the elbow pivots
+  // sit beside each other, and the wrist turns the yoke upright at the base.
+  const elbow = extend(base, 427, lower + 16 * fold);
+  const hinge = extend(elbow, 36 * fold, 14);
+  const tip = extend(hinge, 352, upper - 11 * fold);
+  const wrist = (longPlug ? 136 : 101) * fold;
+  const head = extend(tip, wrist, 0);
+  return { base, elbow, hinge, tip, head, wrist, roll: Math.PI * fold, pitch: micTilt * radians * fold };
 }
 
 type SpeakerSetup = Pick<Setup, 'deskId' | 'monitors' | 'riser'>;

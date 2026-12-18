@@ -12,7 +12,7 @@ export const alignmentOptions = {
 
 export type Alignment = keyof typeof alignmentOptions;
 
-function alignmentPoses(rig: ReturnType<typeof screenRig>, pose: Setup['monitors']['screens'][number]['pose'],
+export function alignmentPoses(rig: ReturnType<typeof screenRig>, pose: Setup['monitors']['screens'][number]['pose'],
   target: [number, number, number]) {
   const [x, y, z] = target.map((value, index) => value - rig.pivot[index]);
   const spec = mountSpecs[rig.mount];

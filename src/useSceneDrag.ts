@@ -1,5 +1,5 @@
 import { ergoArchGeometry, ergoArchSpec } from './ergoArch';
-import { boomLimits, boomMount, boomPoints, boomRearSlots, bound, defaultBoomPose, defaultSpeakerAim, nearestRearSlot, speakerMounts, speakerSpec, type SpeakerAim } from './audioAccessories';
+import { foldedMicDrag, boomLimits, boomMount, boomPoints, boomRearSlots, bound, defaultBoomPose, defaultSpeakerAim, nearestRearSlot, speakerMounts, speakerSpec, type SpeakerAim } from './audioAccessories';
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
@@ -72,7 +72,7 @@ export function closestPosition(min: number, max: number, initial: number, targe
 
 export function useSceneDrag(
   { monitors: layout, deskId, height, cover, riser, ethernet, pcMount, hanger, casters, keyboard, deviceOffset,
-    boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions, ergoArchHeight }: Setup,
+    boomArm, micModel, speakerModel, boomX, boomPose, speakerStands, speakerAim, speakerPositions, ergoArchHeight }: Setup,
   renderedLidAngle: RefObject<number | null>,
   onCommit: (before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => void,
   onContact: (hit?: Contact) => void,
@@ -159,7 +159,7 @@ export function useSceneDrag(
       };
       const atDeskTop = new Vector3(0, mm(height + casterRise(casters)), 0);
       const initial = { monitors: layout, cover, height, riser, hanger, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight };
-      const collisionModel = (current: Adjustment) => ({ ...current, deskId, ethernet, pcMount, casters, boomArm, speakerStands });
+      const collisionModel = (current: Adjustment) => ({ ...current, deskId, ethernet, pcMount, casters, boomArm, micModel, speakerModel, speakerStands });
       const adjust = makeAdjustment();
       drag = { pointer: event.pointerId, start: [event.clientX, event.clientY], index, section, adjust, update: initial, moved: false };
       suppress(event);
@@ -226,6 +226,12 @@ export function useSceneDrag(
           }
           const mount = boomMount(deskId, boomArm, rearX);
           const pose = boomPose ?? defaultBoomPose;
+          if (pose.fold) {
+            return (current, x, y) => {
+              const checked = guardBoomPose(collisionModel(current), foldedMicDrag(pose, x, y));
+              return { update: { ...current, boomPose: checked.pose }, hit: checked.hit };
+            };
+          }
           const axis = new Vector3(0, 1, 0);
           const origin = atDeskTop.clone().add(new Vector3(mm(mount.x), 0, mm(mount.z)));
           const point = (trial: typeof pose) => new Vector3(...boomPoints(trial).tip)
@@ -556,7 +562,7 @@ export function useSceneDrag(
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
-  }, [boomArm, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
+  }, [boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
     pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
 
   return { hover, preview, guide };

@@ -137,17 +137,8 @@ footer { padding: 20px 0 26px; color: var(--soft); font-size: .85rem; }
 .monitor-tabs { margin: 0 0 12px; }
 .monitor-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .monitor-card { border: 1px solid var(--card-line); border-radius: var(--card-radius); padding: 13px; background: var(--card); min-width: 0; }
-.monitor-card h3 { font-size: .94rem; margin: 0 0 10px; }
-.monitor-card .secondary { font-size: .8rem; }
-.monitor-card .secondary a { color: var(--accent); text-underline-offset: 3px; }
 .monitor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.monitor-alignment { padding: 10px; border: 1px solid var(--card-line); border-radius: var(--card-radius); background: var(--card); }
-.monitor-alignment > .monitor-fields { margin-top: 9px; }
 
-.monitor-summary { margin-top: 9px; }
-.monitor-mount-info { margin: 9px 0; display: flex; flex-wrap: wrap; gap: 6px 15px; }
-.monitor-mount-info dt { font-size: .77rem; color: var(--soft); }
-.monitor-mount-info dd { margin: 2px 0 0; font-weight: 630; font-size: .85rem; }
 .monitor-warnings { background: #332d23; border-left: 2px solid #ab8b58; padding: 7px 9px; margin-top: 8px;
   border-radius: 4px; color: #e7d6bd; font-size: .8rem; line-height: 1.4; }
 .monitor-warnings ul { margin: 0; padding-left: 15px; }
@@ -261,9 +252,14 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .monitor-tabs button {flex:auto;font-size:12px;padding:6px}
 .size-grid {grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 14px;gap:6px}
 .size-grid button {padding:6px;background:#191b20}
-.monitor-fold {margin:0;border-bottom:var(--border);padding:12px 2px}
-.monitor-fold summary,.monitor-card summary {width:100%;font-size:13px;color:#dde4ee}
-.monitor-fold .monitor-field,.monitor-fold h3,.monitor-tools {margin-top:12px}
+.monitor-tools {margin-top:2px}
 .monitor-tools button {font-size:12px;padding:6px}
-.monitor-dialog .monitor-alignment {margin-top:10px}
 @media(max-width:760px), (max-width:1024px) and (orientation:portrait){.layout-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.layout-grid button{font-size:11px}.layout-grid svg{width:64px}.layout-grid .badge{width:15px}}
+
+.shop-review {display:grid;gap:14px}
+.shop-review ul {list-style:none;margin:0;padding:0}
+.shop-review li {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:var(--border);font-size:13px}
+.shop-review li strong {color:var(--soft);white-space:nowrap}
+.shop-review .primary {display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;padding:12px}
+@media(max-width:420px){.bar h1 span{display:none}}
+@media(max-width:365px){.bar h1{display:none}}

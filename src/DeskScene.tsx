@@ -290,7 +290,7 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJa
           {!isolate && setup.boomArm && <BoomArmScene setup={setup} />}
           {setup.speakerStands && <SpeakerCableScene setup={setup} trayOnly={isolate} />}
           {!isolate && setup.speakerStands && <SpeakerMountScene setup={setup} />}
-          {setup.magrgb && <MagrgbScene deskId={setup.deskId} mode={setup.magrgb} outlet={rgbOutlet(setup)} />}
+          {setup.magrgb && <MagrgbScene lid={renderedLidAngle} deskId={setup.deskId} mode={setup.magrgb} outlet={rgbOutlet(setup)} />}
           {setup.pcMount && <PcCableScene setup={setup} isolate={isolate} hideDisplays={hideDisplays} />}
           {setup.monitors.screens.some(screen => !screen.laptop) &&
             <MonitorCableScene setup={setup} trayOnly={isolate} hideDisplays={hideDisplays} />}

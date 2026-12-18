@@ -1,5 +1,7 @@
+import { ShopPanel } from './ShopPanel';
+import { microphones, type MicModel } from './microphones';
 import { useEffect } from 'react';
-import { Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Cable, Save } from 'lucide-react';
+import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Cable, Save } from 'lucide-react';
 import { sections, categories, sharedSetup, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -12,7 +14,7 @@ import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeDualMount, changeMountSurface, makeLaptopLayout, makeLayout, offersDualMount, screenRig, supportsRiserMount,
   type MonitorLayout } from './monitors';
-import { checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, type Contact } from './contact';
+import { toggleBoomTuck, checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
 import { monitorCableSpec } from './monitorCables';
@@ -21,8 +23,7 @@ import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
 import { keyboardIds, keyboards, mouseSpec } from './desktopDevices';
-import { alignMonitors, alignmentOptions, type Alignment } from './monitorAlignment';
-import { boomRearSlots, boomSpec, defaultBoomPose, desktopSpeakerSpec, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
+import { boomRearSlots, boomSpec, defaultBoomPose, speakers, type SpeakerModel, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
 import { riserPlacement, riserSpec } from './riser';
 import { fitOnInstalledRiser, fitRiser } from './riserFit';
 import { ethernetGeometry, ethernetSpec, type EthernetExtender } from './ethernet';
@@ -55,6 +56,8 @@ const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
 export default function App() {
   const active = useStore((state) => state.active);
+  const mic = microphones[active.micModel ?? 'mv7'];
+  const desktopSpeakerSpec = speakers[active.speakerModel ?? 'mr3'];
   const change = useStore((state) => state.change);
   const selectDesk = useStore((state) => state.selectDesk);
   const load = useStore((state) => state.load);
@@ -65,10 +68,8 @@ export default function App() {
   const [browsingLayouts, setBrowsingLayouts] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
   const [snapStatus, setSnapStatus] = useState('');
-  const [alignmentReference, setAlignmentReference] = useState(0);
-  const [alignmentMoving, setAlignmentMoving] = useState(1);
 
-  const [panel, setPanel] = useState<Target | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
+  const [panel, setPanel] = useState<Target | 'shop' | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
   const [saveRequest, setSaveRequest] = useState(0);
   const [picked, setPicked] = useState<Target>();
   const [notice,setNotice] = useState('');
@@ -126,9 +127,6 @@ export default function App() {
   const lightCompatible = monitors.screens.some(acceptsErgoArch);
   const hasMonitor = monitors.screens.some((screen) => !screen.laptop);
   const screenIndices = monitors.screens.flatMap((screen, index) => screen.laptop ? [] : [index]);
-  const referenceScreen = screenIndices.includes(alignmentReference) ? alignmentReference : screenIndices[0];
-  const movingOptions = screenIndices.filter((index) => index !== referenceScreen);
-  const movingScreen = movingOptions.includes(alignmentMoving) ? alignmentMoving : movingOptions[0];
   const rgbStrip = magrgbGeometry(deskId);
   const hasLaptop = monitors.screens.some((screen) => screen.laptop);
   const laptopOnly = monitors.preset === 'single' && hasLaptop;
@@ -151,7 +149,7 @@ export default function App() {
 
   const panelTitle = selectedAccessory ? accessories.find(item=>item.id===selectedAccessory)?.label :
     panel && panel in sections ? sections[panel as Section][0] :
-    panel==='library'?'My setups':panel==='info'?'Dimensions & sources':panel==='share'?'Share setup':panel==='view'?'View':'Cables & power';
+    panel==='shop'?'Shop this setup':panel==='library'?'My setups':panel==='info'?'Dimensions & sources':panel==='share'?'Share setup':panel==='view'?'View':'Cables & power';
   const accessoryPanel = (id: AccessoryId) => ({hidden:selectedAccessory!==id,className:'accessory-detail'});
   const sectionProps = (id: Target | "view") => ({hidden:panel!==id});
   const add: Record<AccessoryId,()=>void> = {
@@ -161,10 +159,10 @@ export default function App() {
     rgb:()=>change({magrgb:'purple'}),
   };
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
-  const { boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions } = active;
+  const { boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions } = active;
   const existingContact = useMemo(() =>
-    contacts({ deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters, boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions })[0],
-  [deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters, boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions]);
+    contacts({ deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters, boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions })[0],
+  [deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters, boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions]);
   const status = movementStatus || (existingContact && (
     'Existing overlap between ' + existingContact.first + ' and ' + existingContact.second + '. Move them apart.'
   )) || (rgbStrip && active.magrgb && rgbOutlet(active) === undefined
@@ -193,7 +191,7 @@ export default function App() {
   function mountBoom(boomArm?: BoomSide) {
     if (!lidAtRest()) return;
     const current = useStore.getState().active;
-    const update = { boomArm, boomX: undefined, boomPose: boomArm ? current.boomPose : undefined };
+    const update = { boomArm, boomReturnPose: undefined, micModel: boomArm ? current.micModel : undefined, boomX: undefined, boomPose: boomArm ? current.boomReturnPose ?? current.boomPose : undefined };
     const hit = checkChange(current, { ...current, ...update });
     if (boomArm && hit) {
       const upright = { ...update, boomPose: { ...defaultBoomPose, lower: 85, upper: 55 } };
@@ -210,7 +208,7 @@ export default function App() {
   function toggleSpeakers(enabled: boolean) {
     if (!lidAtRest()) return;
     const current = useStore.getState().active;
-    const update = { speakerStands: enabled ? true as const : undefined, speakerAim: undefined, speakerPositions: undefined };
+    const update = { speakerModel: undefined, speakerStands: enabled ? true as const : undefined, speakerAim: undefined, speakerPositions: undefined };
     const hit = checkChange(current, { ...current, ...update });
     if (!hit) change(update);
     reportContact(hit);
@@ -229,7 +227,8 @@ export default function App() {
     const current = useStore.getState().active;
     const before = current.monitors;
     if (current.riser && requested.mountSurface === 'riser' && (
-      before.mountSurface !== 'riser' || before.preset !== requested.preset || before.dualMount !== requested.dualMount
+      before.mountSurface !== 'riser' || before.preset !== requested.preset || before.dualMount !== requested.dualMount ||
+      (requested.preset === 'dual' && requested.screens.some((s, i) => s.diagonal !== before.screens[i]?.diagonal))
     )) {
       const fit = fitOnInstalledRiser({ ...current, riser: current.riser }, requested);
       if (fit) {
@@ -416,7 +415,8 @@ export default function App() {
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
         current.ergoArchHeight !== before.ergoArchHeight) return;
-    change(update);
+    change(!update.boomPose?.fold && update.boomPose !== before.boomPose
+      ? { ...update, boomReturnPose: undefined } : update);
     if (index >= 0) setSelectedScreen(index);
     if (snap) setSnapStatus(snap.label);
   }, [change]);
@@ -439,6 +439,7 @@ export default function App() {
         </button>
         <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
         <button aria-label="Redo" disabled={!future.length} onClick={()=>undo(true)}><Redo2/></button>
+        <button aria-label="Shop this setup" title="Shop this setup" onClick={()=>open(panel==='shop'?undefined:'shop')}><ShoppingCart/><span>Shop</span></button>
         <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>Save</span></button>
         <button className="primary" aria-label="Share" onClick={()=>open('share')}><Upload/><span>Share</span></button>
       </header>
@@ -461,6 +462,7 @@ export default function App() {
             <button aria-label="Close panel" onClick={()=>open()}><X/></button>
           </div>
           <div className="panel-body" key={panel}>
+            {panel==='shop' && <ShopPanel setup={active}/>}
             {panel==='share' && <>
               <p className="secondary">This link includes your current desk and camera position.</p>
               <input aria-label="Setup link" readOnly value={shareURL} onFocus={e=>e.target.select()}/>
@@ -525,46 +527,10 @@ export default function App() {
               setMonitorDragMode('fine');
               previewRef.current?.scrollIntoView({ block: 'nearest' });
             }} />
-              {!isolate && monitorDragMode === 'fine' ? <div className="monitor-tools">
+              {!isolate && monitorDragMode === 'fine' && <div className="monitor-tools">
                 <span className="viewer-hint">Drag a joint to adjust it or a screen to swivel it.</span>
                 <button type="button" className="button button-primary" onClick={() => setMonitorDragMode('position')}>Done adjusting</button>
-              </div> : !isolate && !hideDisplays && <p className="viewer-hint">
-                Drag a {hasLaptop ? 'device' : 'screen'} to move it or an arm to slide the mount.
-                {screenIndices.length > 1 && ' Screens snap into alignment.'}
-              </p>}
-              {screenIndices.length > 1 && <details className="monitor-alignment">
-                <summary>Align monitors</summary>
-                <div className="monitor-fields">
-                  <label className="monitor-field"><span>Move</span>
-                    <select value={movingScreen} onChange={(event) => setAlignmentMoving(Number(event.target.value))}>
-                      {movingOptions.map((index) => <option key={index} value={index}>Screen {index + 1}</option>)}
-                    </select>
-                  </label>
-                  <label className="monitor-field"><span>Match</span>
-                    <select value={referenceScreen} onChange={(event) => setAlignmentReference(Number(event.target.value))}>
-                      {screenIndices.map((index) => <option key={index} value={index}>Screen {index + 1}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <div className="monitor-fields">
-                  {(Object.keys(alignmentOptions) as Alignment[]).map((id) => <button key={id} type="button"
-                    className="button button-small" onClick={() => {
-                      if (!lidAtRest()) return;
-                      const result = alignMonitors(useStore.getState().active, movingScreen, referenceScreen, id);
-                      if (!result) {
-                        setMovementStatus('The arm cannot reach that alignment at this spacing and depth.');
-                      } else if (result.hit) {
-                        setMovementStatus('Alignment blocked by contact between ' + result.hit.first + ' and ' + result.hit.second + '.');
-                      } else {
-                        change({ monitors: result.monitors });
-                        setSelectedScreen(movingScreen);
-                        const depth = result.depthChange;
-                        setMovementStatus('Screen ' + (movingScreen + 1) + ' aligned to screen ' + (referenceScreen + 1) + '.' +
-                          (depth ? ' Adjusted depth by ' + Math.abs(depth) + ' mm for clearance.' : ''));
-                      }
-                    }}>{alignmentOptions[id].label}</button>)}
-                </div>
-              </details>}
+              </div>}
               </div>}
             </div>
             <div className="control-group accessory-control configuration-panel" {...sectionProps('peripherals')}>
@@ -723,14 +689,40 @@ export default function App() {
                     <option value="rear" disabled={!rearBoomFits}>Rear edge</option>
                   </select>
                 </label>
-                  <small className="secondary">Drag the microphone to reposition the arm.{active.boomArm === 'rear' && ' Drag the clamp to move it along the rear edge.'}</small>
+                  <label className="monitor-field"><span>Microphone</span>
+                    <select value={micModel ?? 'mv7'} onChange={event => {
+                      const model = event.target.value as MicModel;
+                      const hit = checkChange(active, { ...active, micModel: model });
+                      if (!hit) change({ micModel: model });
+                      reportContact(hit);
+                    }}>
+                      {Object.entries(microphones).map(([id, spec]) =>
+                        <option key={id} value={id}>{spec.name} · {spec.connector}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className="button" onClick={() => {
+                    if (!lidAtRest()) return;
+                    const result = toggleBoomTuck(active);
+                    if (result.update) change(result.update);
+                    reportContact(result.hit);
+                  }}>{active.boomReturnPose ? 'Restore mic' : 'Tuck mic to side'}</button>
+                  <small className="secondary">{boomPose?.fold ? 'Drag the mic sideways to swivel or up and down to tilt.' : 'Drag the microphone to reposition the arm.'}{active.boomArm === 'rear' && ' Drag the clamp to move it along the rear edge.'}</small>
                   {!rearBoomFits && <small className="secondary">The current layout leaves no clear rear mounting space.</small>}
                 </>}
               </div>
               <div {...accessoryPanel('speakers')}>
                 <label><input type="checkbox" checked={!!active.speakerStands} disabled={!speakerFits && !active.speakerStands}
                   onChange={(event) => toggleSpeakers(event.target.checked)} /> {speakerSpec.name} pair</label>
-                {active.speakerStands && speakerFits && <small className="secondary">Shown with {desktopSpeakerSpec.name} speakers. Drag either speaker to swivel or tilt it. Drag the stand below it to slide the clamp along the rear edge.</small>}
+                {active.speakerStands && speakerFits && <label className="monitor-field"><span>Speakers</span>
+                  <select value={speakerModel ?? 'mr3'} onChange={event => {
+                    const model = event.target.value as SpeakerModel;
+                    const hit = checkChange(active, { ...active, speakerModel: model });
+                    if (!hit) change({ speakerModel: model });
+                    reportContact(hit);
+                  }}>
+                    {Object.entries(speakers).map(([id, spec]) => <option key={id} value={id}>{spec.name}</option>)}
+                  </select>
+                </label>}
                 {!speakerFits && <small className="secondary">The current setup leaves too little clear rear-edge mounting space for both stands.</small>}
               </div>
               <div {...accessoryPanel('casters')}>
@@ -813,9 +805,10 @@ export default function App() {
             <summary>Boom arm and speaker stand specifications</summary>
             {active.boomArm && <p className="secondary">Secretlab lists boom arm reach up to {boomSpec.horizontalReach} mm horizontally and {boomSpec.verticalReach} mm vertically.
               Secretlab specifies {boomSpec.minLoad}–{boomSpec.maxLoad} kg including the microphone mount. The preview estimates link lengths, joint travel, clamp details, and finish. <a href={boomSpec.manual} target="_blank" rel="noreferrer">Assembly guide</a> · <a href={boomSpec.faq} target="_blank" rel="noreferrer">Reach specifications</a></p>}
+            {active.boomArm && <p className="secondary"><a href={mic.source} target="_blank" rel="noreferrer">{mic.name}</a> · {mic.mass * 1000} g. The {mic.connector} lead runs to the tray. Housing details, mounting offsets and cable bends are estimated.</p>}
             {active.speakerStands && <p className="secondary">Each stand measures {speakerSpec.depth} × {speakerSpec.width} × {speakerSpec.height} mm overall.
               The {speakerSpec.platformDepth} × {speakerSpec.width} mm platform supports up to {speakerSpec.maxLoad} kg. Each platform swivels 360° and tilts ±{speakerSpec.maxTilt}°. The preview estimates clamp and joint details and surface finish. <a href={speakerSpec.manual} target="_blank" rel="noreferrer">Technical drawing</a></p>}
-            {active.speakerStands && <p className="secondary">The {desktopSpeakerSpec.name} pair measures {desktopSpeakerSpec.width} × {desktopSpeakerSpec.height} × {desktopSpeakerSpec.cabinetDepth} mm on the left and {desktopSpeakerSpec.width} × {desktopSpeakerSpec.height} × {desktopSpeakerSpec.activeDepth} mm on the right (W × H × D). The stands’ included straps guide the speaker link and power lead into the tray. The preview assumes Bluetooth for the audio input. Driver recesses, finishes, and cable slack are estimated. <a href={desktopSpeakerSpec.source} target="_blank" rel="noreferrer">Edifier specifications and photos</a></p>}
+            {active.speakerStands && <p className="secondary">The {desktopSpeakerSpec.name} pair measures {desktopSpeakerSpec.width} × {desktopSpeakerSpec.height} × {desktopSpeakerSpec.cabinetDepth} mm on the left and {desktopSpeakerSpec.width} × {desktopSpeakerSpec.height} × {desktopSpeakerSpec.activeDepth} mm on the right (W × H × D). The stands’ included straps guide the speaker link and power lead into the tray. The preview assumes Bluetooth for the audio input. Driver recesses, finishes, and cable slack are estimated. <a href={desktopSpeakerSpec.source} target="_blank" rel="noreferrer">Speaker specifications</a></p>}
           </details>}
           <div className="section-line">
             <a className="text-link" href={evidence.technical} target="_blank" rel="noreferrer">Manufacturer drawing</a>

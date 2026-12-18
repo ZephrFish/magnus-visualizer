@@ -1,3 +1,4 @@
+import { microphones, type MicModel } from './microphones';
 import { ergoArchSpec } from './ergoArch';
 import { CATALOG_VERSION, DESK_HEIGHT, GEOMETRY_VERSION, deskIds, getDesk, type DeskId, type Finish } from './catalog';
 
@@ -12,7 +13,7 @@ import { availableMagpadDesigns, type Magpad } from './magpad';
 import { magrgbColors, type MagrgbColor } from './magrgb';
 import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevices';
 
-import { boomLimits, speakerSpec, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
+import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
 
 export const SCHEMA_VERSION = 20;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
@@ -54,10 +55,13 @@ export interface Setup {
   mouse?: true;
   deviceOffset?: DeviceOffset;
   boomArm?: BoomSide;
+  micModel?: MicModel;
   boomX?: number;
   boomPose?: BoomPose;
+  boomReturnPose?: BoomPose;
   speakerAim?: [SpeakerAim, SpeakerAim];
   speakerStands?: true;
+  speakerModel?: SpeakerModel;
   speakerPositions?: [number, number];
   armFinish?: Finish;
 }
@@ -219,7 +223,15 @@ export function parseSetup(value: unknown): Setup {
     throw new Error('This setup contains an invalid keyboard and mouse position.');
   }
 
+  const micModel = value.micModel;
+  if (micModel !== undefined && (typeof micModel !== 'string' || !Object.hasOwn(microphones, micModel))) {
+    throw new Error('Unknown microphone model.');
+  }
   const boomArm = value.version >= 17 ? value.boomArm : undefined;
+  const speakerModel = value.speakerModel;
+  if (speakerModel !== undefined && (typeof speakerModel !== 'string' || !Object.hasOwn(speakers, speakerModel))) {
+    throw new Error('Unknown speaker model.');
+  }
   const speakerStands = value.version >= 17 ? value.speakerStands : undefined;
   if (boomArm !== undefined && boomArm !== 'left' && boomArm !== 'right' && !(value.version >= 18 && boomArm === 'rear')) throw new Error('This setup has an invalid boom arm side.');
   if (speakerStands !== undefined && speakerStands !== true) throw new Error('This setup has invalid speaker stand settings.');
@@ -239,9 +251,13 @@ export function parseSetup(value: unknown): Setup {
     throw new Error('This setup has invalid speaker stand positions.');
   }
   if (boomX !== undefined && !within(boomX, -1000, 1000)) throw new Error('This setup has an invalid boom arm position.');
-  if (boomPose !== undefined && (!isRecord(boomPose) || !within(boomPose.yaw, ...boomLimits.yaw) ||
-    !within(boomPose.lower, ...boomLimits.lower) || !within(boomPose.upper, ...boomLimits.upper))) {
-    throw new Error('This setup has an invalid boom arm pose.');
+  const boomReturnPose = value.boomReturnPose;
+  for (const pose of [boomPose, boomReturnPose]) {
+    if (pose !== undefined && (!isRecord(pose) || !within(pose.yaw, ...boomLimits.yaw) ||
+      (pose.fold !== undefined && pose.fold !== 1) ||
+      (pose.micTilt !== undefined && (pose.fold !== 1 || !within(pose.micTilt, ...foldedTiltLimits))) || !within(pose.lower, ...boomLimits.lower) || !within(pose.upper, ...boomLimits.upper))) {
+      throw new Error('This setup has an invalid boom arm pose.');
+    }
   }
   if (speakerAim !== undefined && (!Array.isArray(speakerAim) || speakerAim.length !== 2 ||
     !speakerAim.every((aim) => isRecord(aim) && within(aim.yaw, -180, 180) && within(aim.tilt, -speakerSpec.maxTilt, speakerSpec.maxTilt)))) {
@@ -270,10 +286,13 @@ export function parseSetup(value: unknown): Setup {
     ...((keyboard || mouse) && { keyboard: keyboard ?? 'q1', mouse: true as const }),
     ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
     ...(boomArm && { boomArm }),
+    ...(boomArm && micModel && { micModel: micModel as MicModel }),
     ...(boomArm === 'rear' && boomX !== undefined && { boomX }),
-    ...(boomArm && boomPose && { boomPose: boomPose as BoomPose }),
+    ...(boomArm && boomPose !== undefined && { boomPose: boomPose as BoomPose }),
+    ...(boomArm && boomPose !== undefined && boomReturnPose !== undefined && { boomReturnPose: boomReturnPose as BoomPose }),
     ...(speakerStands && speakerAim && { speakerAim: speakerAim as [SpeakerAim, SpeakerAim] }),
     ...(speakerStands && { speakerStands }),
+    ...(speakerStands && speakerModel && { speakerModel: speakerModel as SpeakerModel }),
     ...(speakerStands && speakerPositions && { speakerPositions: speakerPositions as [number, number] }),
     ...(armFinish && { armFinish }),
   };

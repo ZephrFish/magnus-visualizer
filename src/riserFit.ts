@@ -1,5 +1,7 @@
-import { checkChange, contacts, guardCover } from './contact';
-import { changeMountSurface, clampPosition, laptopPose, makeLayout, supportsRiserMount, type MonitorLayout } from './monitors';
+import { alignmentPoses } from './monitorAlignment';
+import { screenBounds } from './monitorSnap';
+import { checkChange, withPose, contacts, guardCover } from './contact';
+import { changeMountSurface, clampPosition, laptopPose, makeLayout, screenRig, supportsRiserMount, type MonitorLayout } from './monitors';
 import { riserPlacement, riserSpec } from './riser';
 import type { Riser } from './riser';
 import type { Setup } from './setup';
@@ -21,11 +23,29 @@ function shelfLayouts(model: StartingSetup, layout: MonitorLayout, riser: Riser)
   });
   const min = Math.max(...clamps.map(({ clampX, origin, limit }) => origin - limit - clampX));
   const max = Math.min(...clamps.map(({ clampX, origin, limit }) => origin + limit - clampX));
-  return [...new Set([0, ...offsets(Math.max(-min, max), 32).filter((x) => x >= min && x <= max), min, max])]
+  const candidates: MonitorLayout[] = [...new Set([0, ...offsets(Math.max(-min, max), 32).filter((x) => x >= min && x <= max), min, max])]
     .map((shift) => ({
       ...layout,
       clampPositions: Object.fromEntries(clamps.map(({ key, clampX, origin }) => [key, clampX - origin + shift])),
     }));
+  // Keep both clamps fixed and move the screens apart only if their edges overlap.
+  if (layout.preset === 'dual' && !layout.screens.some(s => s.laptop)) {
+    const rigs = layout.screens.map((_, i) => screenRig(layout, i, model.deskId, riser));
+    const bounds = layout.screens.map((s, i) => screenBounds(s, s.pose, rigs[i].vesa));
+    const gap = bounds[0].x[2] - bounds[1].x[0] + 4;
+    if (gap > 0) {
+      for (const share of [0.5, 1, 0]) {
+        const [left, right] = rigs.map((rig, i) => {
+          const [x, y, z] = rig.vesa;
+          return alignmentPoses(rig, layout.screens[i].pose, [x + (i - share) * gap, y, z]);
+        });
+        for (const a of left) for (const b of right) {
+          candidates.push(withPose(withPose(layout, 0, a), 1, b));
+        }
+      }
+    }
+  }
+  return candidates;
 }
 
 export function fitOnInstalledRiser(model: StartingSetup & { riser: Riser }, requested: MonitorLayout) {

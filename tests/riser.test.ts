@@ -29,6 +29,21 @@ describe('MAGNUS Desk Riser', () => {
     expect(guardCover(model, 100)).toEqual({ cover: 100, hit: undefined });
   });
 
+  it.each(deskIds)('fits mixed 32 and 27 inch displays on independent riser arms on %s', deskId => {
+    const monitors = changeMountSurface(makeLayout('dual', 'single', 'separate'), 'riser');
+    const model = { ...defaultSetup, deskId, riser, monitors };
+    for (const index of [0, 1]) {
+      const requested = { ...monitors, screens: monitors.screens.map((s, i) =>
+        i === index ? { ...s, diagonal: 32 as const } : s) };
+      expect(contacts({ ...model, monitors: requested })).not.toEqual([]);
+      const fit = fitOnInstalledRiser(model, requested);
+      expect(fit?.monitors.screens.map(s => s.diagonal)).toEqual(index ? [27, 32] : [32, 27]);
+      expect(fit?.monitors.dualMount).toBe('separate');
+      expect(contacts({ ...model, ...fit })).toEqual([]);
+      expect(fitRiser({ ...model, monitors: changeMountSurface(requested, undefined) }).placement?.monitors.mountSurface).toBe('riser');
+    }
+  });
+
   it('moves a shared Dual mount with the riser and keeps the clamp within the illustrated central area', () => {
     const monitors = changeMountSurface(makeLayout('dual'), 'riser');
     const model = { ...defaultSetup, riser, monitors };

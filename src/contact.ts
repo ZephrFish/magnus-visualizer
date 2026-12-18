@@ -1,5 +1,5 @@
-import { Quaternion } from 'three/src/math/Quaternion.js';
-import { boomMount, boomPoints, boomRearSlots, boomSpec, defaultBoomPose, defaultSpeakerAim, desktopSpeakerGeometry, nearestRearSlot, speakerMounts, speakerSpec, type BoomPose, type SpeakerAim } from './audioAccessories';
+import { micGeometry } from './microphones';
+import { boomMount, boomPoints, boomRearSlots, boomSpec, defaultBoomPose, defaultSpeakerAim, desktopSpeakerGeometry, nearestRearSlot, speakerMounts, speakers, speakerSpec, type BoomPose, type SpeakerAim } from './audioAccessories';
 import { Euler } from 'three/src/math/Euler.js';
 import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
@@ -14,7 +14,7 @@ import { casterRise } from './casters';
 import { laptopHinge, laptopParts, laptopPreview } from './laptop';
 import type { Point, Setup } from './setup';
 
-type Model = Pick<Setup, 'deskId' | 'height' | 'cover' | 'monitors' | 'riser' | 'ethernet' | 'pcMount' | 'hanger' | 'casters' | 'boomArm' | 'boomPose' | 'boomX' | 'speakerStands' | 'speakerAim' | 'speakerPositions'>;
+type Model = Pick<Setup, 'deskId' | 'height' | 'cover' | 'monitors' | 'riser' | 'ethernet' | 'pcMount' | 'hanger' | 'casters' | 'boomArm' | 'micModel' | 'boomPose' | 'boomX' | 'speakerModel' | 'speakerStands' | 'speakerAim' | 'speakerPositions'>;
 type Kind = 'desk' | 'lid' | 'screen' | 'arm' | 'head' | 'clamp' | 'accessory';
 type Axes = [Vector3, Vector3, Vector3];
 
@@ -243,27 +243,33 @@ function boomBodies(model: Model) {
   if (model.boomArm === 'rear' && rearX === undefined) return [];
   const { x, z, yaw } = boomMount(model.deskId, model.boomArm, rearX);
   const pose = model.boomPose ?? defaultBoomPose;
-  const { base, elbow, tip } = boomPoints(pose);
+  const { base, elbow, hinge, tip, head: socket, pitch, roll, wrist } = boomPoints(pose, model.micModel === 'podmic');
   const root = new Euler(0, yaw, 0);
   const origin = new Vector3(x, 0, z);
   const world = (point: Point) => new Vector3(...point).applyEuler(root).add(origin);
   const head = new Euler(0, yaw + pose.yaw * Math.PI / 180, 0);
   const headAxes = rotatedAxes(head);
   const tipWorld = world(tip);
-  const mic = new Vector3(-2, -65, 5).applyEuler(head).add(tipWorld);
+  const micRotation = new Euler(pitch, head.y, roll, 'YXZ');
+  const micAxes = rotatedAxes(micRotation);
+  const micOrigin = world(socket);
+
   const bodies = [
     box('boom arm base', 'accessory', [41, 37, 45], world([0, 20, 20]), rotatedAxes(root)),
     box('boom arm elbow', 'accessory', [44, 32, 32], world(elbow), headAxes),
-    box('boom arm head', 'accessory', [48, 44, 24], tipWorld.clone().add(new Vector3(0, -10, 0)), headAxes),
-    box('microphone', 'accessory', [52, 118, 45], mic, headAxes),
+    box('boom arm head', 'accessory', [48, 44, 24 + wrist], tipWorld.clone().lerp(micOrigin, 0.5), headAxes),
+    ...(!pose.fold ? [] : [box('boom arm elbow', 'accessory', [44, 40, 32 + 36 * pose.fold],
+      world(elbow).lerp(world(hinge), 0.5), headAxes)]),
+    ...micGeometry(model.micModel).boxes.map(({size, at}) =>
+      box('microphone', 'accessory', size, new Vector3(...at).applyEuler(micRotation).add(micOrigin), micAxes)),
   ];
   for (const [label, from, to, width] of [
-    ['lower', base, elbow, 43], ['upper', elbow, tip, 36],
+    ['lower', base, elbow, 43], ['upper', hinge, tip, 36],
   ] as const) {
     const local = new Vector3(...to).sub(new Vector3(...from));
-    const rotation = new Quaternion().setFromUnitVectors(cardinal[1], local.clone().normalize());
-    const axes = cardinal.map((axis) => axis.clone().applyQuaternion(rotation).applyEuler(root)) as Axes;
-    const center = world(from).lerp(world(to), 0.5).addScaledVector(axes[2], 1);
+    const rotation = new Euler(Math.acos(local.y / local.length()), pose.yaw * Math.PI / 180, 0, 'YXZ');
+    const axes = cardinal.map((axis) => axis.clone().applyEuler(rotation).applyEuler(root)) as Axes;
+    const center = world(from).lerp(world(to), 0.5);
     bodies.push(box('boom arm ' + label + ' link', 'accessory', [width, local.length() - 22, 30], center, axes));
   }
   return bodies;
@@ -275,7 +281,7 @@ function speakerBodies(model: Model) {
   return speakerMounts(model).flatMap(({ x, z }, index) => {
     const name = index === 0 ? 'left speaker' : 'right speaker';
     const aim = model.speakerAim?.[index] ?? defaultSpeakerAim;
-    const { size, at } = desktopSpeakerGeometry(index === 1);
+    const { size, at } = desktopSpeakerGeometry(index === speakers[model.speakerModel ?? 'mr3'].poweredSide, model.speakerModel);
     const rotation = new Euler(aim.tilt * Math.PI / 180, aim.yaw * Math.PI / 180, 0, 'YXZ');
     const axes = rotatedAxes(rotation);
     const pivot = new Vector3(x, platformY - 3, z + speakerSpec.pivotZ);
@@ -350,8 +356,17 @@ export function contacts(model: Model) {
   }
   if (model.boomArm) {
     const obstacles = [...fixed, ...riser, ...moving, ...speakerBodies(model)];
-    for (const part of boomBodies(model)) {
-      for (const obstacle of obstacles) record(part.name, obstacle.name, overlap(part, obstacle));
+    const boom = boomBodies(model);
+    // A saved pose can put the capsule below the desktop with only the yoke
+    // intersecting it. Measure upward clearance for the entire assembly.
+    const micBottom = Math.min(...boom.filter(part => part.name === 'microphone')
+      .map(part => part.center.y - part.bounds.y));
+    for (const part of boom) {
+      for (const obstacle of obstacles) {
+        const hit = overlap(part, obstacle);
+        record(part.name, obstacle.name, hit && part.name === 'microphone' && obstacle.name === 'desktop'
+          ? obstacle.center.y + obstacle.bounds.y - micBottom : hit);
+      }
     }
   }
   return [...found.values()];
@@ -520,12 +535,49 @@ export function guardBoomPose(model: Model, goal: BoomPose) {
   const start = model.boomPose ?? defaultBoomPose;
   const delta = { yaw: goal.yaw - start.yaw, lower: goal.lower - start.lower, upper: goal.upper - start.upper };
   // Bound the distance traveled by the tip (including the mic) between collision samples.
-  const travel = (900 * Math.abs(delta.yaw) + 427 * Math.abs(delta.lower) + 352 * Math.abs(delta.upper)) * Math.PI / 180;
+  const folded = start.fold === 1 && goal.fold === 1;
+  if (folded) delta.yaw = (delta.yaw + 540) % 360 - 180;
+  const tilt = start.micTilt ?? -10;
+  const tiltDelta = (goal.micTilt ?? -10) - tilt;
+  const foldDelta = (goal.fold ?? 0) - (start.fold ?? 0);
+  const travel = 1200 * Math.abs(foldDelta) + (240 * Math.abs(tiltDelta) + (folded ? 330 : 900) * Math.abs(delta.yaw) + 427 * Math.abs(delta.lower) + 352 * Math.abs(delta.upper)) * Math.PI / 180;
   const at = (t: number) => ({
-    yaw: start.yaw + delta.yaw * t, lower: start.lower + delta.lower * t, upper: start.upper + delta.upper * t,
+    ...((start.fold || goal.fold) && { fold: (start.fold ?? 0) + foldDelta * t }),
+    ...((start.micTilt !== undefined || goal.micTilt !== undefined) && { micTilt: tilt + tiltDelta * t }),
+    yaw: folded ? (start.yaw + delta.yaw * t + 540) % 360 - 180 : start.yaw + delta.yaw * t, lower: start.lower + delta.lower * t, upper: start.upper + delta.upper * t,
   });
   const { progress, hit } = sweep(model, Math.ceil(travel / 3), (t) => ({ ...model, boomPose: at(t) }));
-  return { pose: at(progress), hit };
+  return { pose: progress === 1 ? goal : at(progress), hit };
+}
+
+// A direct swing can cross a display even when both endpoints are clear.
+// Check the reverse route the same way: the desk may have changed since parking.
+export function toggleBoomTuck(model: Model & Pick<Setup, 'boomReturnPose'>) {
+  const previous = model.boomPose ?? defaultBoomPose;
+  const rear = model.boomArm === 'rear';
+  const sign = rear ? Math.sign(previous.yaw || model.boomX || 1) : model.boomArm === 'left' ? 1 : -1;
+  const angles = rear ? [0, 90, -90, 115, -115] : [0, 45, 90, 120, -90];
+  const goals = model.boomReturnPose ? [model.boomReturnPose] :
+    angles.map(angle => ({ yaw: angle * sign, lower: 88, upper: -65, fold: 1 }));
+  let hit: Contact | undefined;
+  const raised = { lower: 88, upper: 68, yaw: previous.yaw };
+  let canRaise: boolean | undefined;
+  for (const goal of goals) {
+    const target = { ...model, boomPose: goal };
+    hit = checkChange(model, target);
+    if (hit) continue;
+    const direct = guardBoomPose(model, goal);
+    if (direct.hit) {
+      hit = direct.hit;
+      canRaise ??= !guardBoomPose(model, raised).hit;
+      if (!canRaise) continue;
+      const turned = { ...raised, yaw: goal.yaw };
+      if (guardBoomPose({ ...model, boomPose: raised }, turned).hit ||
+          guardBoomPose({ ...model, boomPose: turned }, goal).hit) continue;
+    }
+    return { update: { boomPose: goal, boomReturnPose: model.boomReturnPose ? undefined : previous } };
+  }
+  return { hit };
 }
 
 export function guardBoomSlide(model: Model, requested: number) {
