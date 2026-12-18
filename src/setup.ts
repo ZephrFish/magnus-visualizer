@@ -1,3 +1,5 @@
+import { themeFor, type CableThemeId } from './cableThemes';
+import { defaultCableBundle, type CableBundle } from './cableKit';
 import { microphones, type MicModel } from './microphones';
 import { ergoArchSpec } from './ergoArch';
 import { CATALOG_VERSION, DESK_HEIGHT, GEOMETRY_VERSION, deskIds, getDesk, type DeskId, type Finish } from './catalog';
@@ -51,6 +53,8 @@ export interface Setup {
   ergoArchHeight?: number;
   magrgb?: MagrgbColor;
   cableKit?: Finish | 'auto';
+  cableBundle?: CableBundle;
+  cableTheme?: CableThemeId;
   keyboard?: KeyboardId;
   mouse?: true;
   deviceOffset?: DeviceOffset;
@@ -87,6 +91,8 @@ export const defaultSetup: Setup = {
   cover: 0,
   view: 'perspective',
   monitors: makeLayout('empty'),
+  powerStrip: true,
+  cableKit: 'auto',
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -198,7 +204,7 @@ export function parseSetup(value: unknown): Setup {
     magpad = design ? { design } : {};
   }
 
-  const powerStrip = value.version >= 10 ? value.powerStrip : undefined;
+  const powerStrip = value.version >= 10 ? value.powerStrip : defaultSetup.powerStrip;
   if (powerStrip !== undefined && powerStrip !== true) throw new Error('This setup contains invalid power strip settings.');
   const ergoArch = value.version >= 11 ? value.ergoArch : undefined;
   if (ergoArch !== undefined && ergoArch !== true) throw new Error('This setup contains invalid monitor light settings.');
@@ -208,9 +214,17 @@ export function parseSetup(value: unknown): Setup {
   if (magrgb !== undefined && (typeof magrgb !== 'string' || !Object.hasOwn(magrgbColors, magrgb))) {
     throw new Error('This setup contains invalid MAGRGB settings.');
   }
-  const cableKit = value.version >= 13 ? value.cableKit : undefined;
+  const cableKit = value.version >= 13 ? value.cableKit : defaultSetup.cableKit;
+  const cableBundle = value.cableBundle;
+  if (cableBundle !== undefined && cableBundle !== 'standard' && cableBundle !== 'xl') {
+    throw new Error('Invalid cable bundle size.');
+  }
   if (cableKit !== undefined && cableKit !== 'auto' && cableKit !== 'black' && cableKit !== 'white') {
     throw new Error('This setup contains invalid cable management settings.');
+  }
+  const cableTheme = value.cableTheme;
+  if (cableTheme !== undefined && (!cableKit || !themeFor(cableTheme, cableBundle ?? defaultCableBundle(deskId)))) {
+    throw new Error('Invalid theme for this cable bundle.');
   }
   const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
   const keyboard = keyboardIds.find((id) => id === keyboardValue);
@@ -282,6 +296,8 @@ export function parseSetup(value: unknown): Setup {
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
     ...(magrgb && { magrgb: magrgb as MagrgbColor }),
     ...(cableKit && { cableKit }),
+    ...(cableTheme !== undefined && { cableTheme: cableTheme as CableThemeId }),
+    ...(cableKit && cableBundle && { cableBundle }),
     // Older setups allowed either device alone. Keep the existing size, or pair a lone mouse with the 75% model.
     ...((keyboard || mouse) && { keyboard: keyboard ?? 'q1', mouse: true as const }),
     ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
@@ -337,5 +353,6 @@ export function chooseDesk(setup: Setup, deskId: DeskId): Setup {
   const finish = available.includes(setup.finish) ? setup.finish : available[0];
   const design = setup.magpad?.design;
   const magpad = design && !availableMagpadDesigns(deskId).includes(design) ? {} : setup.magpad;
-  return { ...setup, deskId, finish, ...(magpad && { magpad }) };
+  const cableTheme = themeFor(setup.cableTheme, setup.cableBundle ?? defaultCableBundle(deskId)) ? setup.cableTheme : undefined;
+  return { ...setup, deskId, finish, cableTheme, ...(magpad && { magpad }) };
 }

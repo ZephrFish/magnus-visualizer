@@ -1,8 +1,0 @@
-market	storefront	result	plug_evidence	offer_status
-US	https://secretlab.co/products/magnus-pro	US product page and separate live family FAQ; observed US Pro variant URLs, four sizes evidenced separately	Type B, current technical sheet (US/JP)	Pro sample IDs observed; per-size and finish purchase matrix incomplete
-UK	https://secretlab.co.uk/products/magnus-pro	Regional product page, Compact also named in the UK support resources	Type G, current technical sheet	Per-size finish and accessory offers unverified
-EU	https://secretlab.eu/products/magnus-pro?sku=2MPB2-B17F-BLACK	EU Pro XL Type-F Box 2 identifier references the motorized leg assembly	Type F for DE, current technical sheet	Observed XL component SKU only; do not apply the German plug across the EU
-AU	https://secretlabchairs.com.au/products/magnus-pro	Regional product page	Type I for AU/NZ, current technical sheet	Per-size finish and accessory offers unverified
-CA	https://secretlabchairs.ca/products/magnus-pro	Regional product page	Not mapped by name in the current technical sheet	Per-size finish and accessory offers unverified
-SG	https://secretlab.sg/products/magnus-pro	Regional product page	Not mapped by name in the current technical sheet	Per-size finish and accessory offers unverified
-JP	https://secretlab.co.jp/products/magnus-pro	Market identified in regional directory; selector details unavailable	Type B, current technical sheet (US/JP)	Per-size finish and accessory offers unverified

@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import type { DeskId } from './catalog';
-import { chooseDesk, LIMIT, readLibrary, setupName, STORAGE_KEY, type Library, type Setup } from './setup';
+import { defaultSetup, chooseDesk, LIMIT, readLibrary, setupName, STORAGE_KEY, type Library, type Setup } from './setup';
 
 interface Store extends Library {
   storageAvailable: boolean;
+  cloneShared: (setup: Setup) => void;
   change: (update: Partial<Setup>) => void;
   selectDesk: (id: DeskId) => void;
   load: (setup: Setup) => void;
@@ -23,6 +24,16 @@ try {
 export const useStore = create<Store>((set, get) => ({
   ...readLibrary(raw),
   storageAvailable,
+  cloneShared: setup => {
+    const {active,named} = get();
+    const same = (other: Setup) => JSON.stringify(active) === JSON.stringify(other);
+    const backup = !same(defaultSetup) && !named.some(entry => same(entry.setup));
+    if (named.length + (backup ? 2 : 1) > LIMIT) throw new Error('Free up space in My Setup before cloning.');
+    const entries = [...named];
+    if (backup) entries.push({ id:crypto.randomUUID(), name:'Before cloning', setup:active });
+    entries.push({ id:crypto.randomUUID(), name:'Shared setup copy', setup:structuredClone(setup) });
+    set({named:entries});
+  },
   change: (update) => set(({ active }) => ({ active: { ...active, ...update } })),
   selectDesk: (id) => set(({ active }) => ({ active: chooseDesk(active, id) })),
   load: (active) => set({ active: { ...active } }),

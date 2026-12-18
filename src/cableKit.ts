@@ -2,6 +2,16 @@ import type { DeskId } from './catalog';
 import { deskGeometry, preview } from './geometry';
 import type { Point } from './setup';
 
+export const cableBundles = {
+  standard: { name: 'Standard', anchors: 3, sheaths: 2, straps: 10, black: '39296882606168', white: '42057906126936' },
+  xl: { name: 'XL', anchors: 9, sheaths: 2, straps: 20, black: '40619959648344', white: '42057906225240' },
+} as const;
+export type CableBundle = keyof typeof cableBundles;
+
+export function defaultCableBundle(id: DeskId): CableBundle {
+  return id === 'magnus-pro-xl' || id === 'magnus-pro-xxl' ? 'xl' : 'standard';
+}
+
 export const cableKitSpec = {
   name: 'Magnetic cable management',
   anchor: { width: 25.7, height: 11, depth: 25.7 },

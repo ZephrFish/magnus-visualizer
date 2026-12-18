@@ -1,3 +1,4 @@
+import { cableThemes } from './cableThemes';
 import { ergoArchScreenIndex, ergoMount } from './ergoArch';
 import { Vector3 } from 'three';
 import { linkDimensions } from './contact';
@@ -5,6 +6,7 @@ import { screenRig } from './monitors';
 import { useMemo } from 'react';
 import { trayLead } from './trayLead';
 import { CableTube, CablePlug } from './CableTube';
+import { cableBundles, defaultCableBundle } from './cableKit';
 import { CableAnchor } from './CableKitScene';
 import { mm } from './geometry';
 import { monitorCableRoute } from './monitorCables';
@@ -12,14 +14,14 @@ import { powerStripGeometry } from './powerStrip';
 import type { Finish } from './catalog';
 import type { Setup } from './setup';
 
-function Cable({ route, trayOnly, kitFinish }: {
-  route: NonNullable<ReturnType<typeof monitorCableRoute>>; trayOnly: boolean; kitFinish?: Finish;
+function Cable({ route, trayOnly, kitFinish, accent }: {
+  route: NonNullable<ReturnType<typeof monitorCableRoute>>; trayOnly: boolean; kitFinish?: Finish; accent?: string;
 }) {
   const plug = route.plug.clone().lerp(route.socket, 0.5).multiplyScalar(mm(1)).toArray();
   const { x, y, z, order } = route.rotation;
   const socket = route.stripSocket;
   return <group>
-    {!trayOnly && route.anchor && kitFinish && <CableAnchor at={route.anchor} rotation={route.anchorRotation} finish={kitFinish} />}
+    {!trayOnly && route.anchor && kitFinish && <CableAnchor accent={accent} at={route.anchor} rotation={route.anchorRotation} finish={kitFinish} />}
     <CableTube path={trayOnly ? route.trayPoints : route.points} color="#292b2c" />
     <CablePlug socket={socket} />
     {!trayOnly && <mesh position={plug} rotation={[x, y, z, order]} raycast={() => null}>
@@ -35,9 +37,14 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
   const { deskId, monitors, riser, cableKit, finish } = setup;
   const kitFinish = cableKit === 'auto' ? finish : cableKit;
   const strip = useMemo(() => powerStripGeometry(deskId), [deskId]);
+  const accents = setup.cableTheme ? cableThemes[setup.cableTheme].anchors :
+    kitFinish === 'black' ? ['#b4272e'] : ['#babcbf'];
+  const anchorCount = cableKit ? cableBundles[setup.cableBundle ?? defaultCableBundle(deskId)].anchors : 0;
   const routes = useMemo(() => {
-    return monitors.screens.map((_, index) => monitorCableRoute(monitors, index, deskId, riser, strip, !!cableKit));
-  }, [deskId, monitors, riser, cableKit, strip]);
+    let remaining = anchorCount;
+    return monitors.screens.map((screen, index) =>
+      monitorCableRoute(monitors, index, deskId, riser, strip, !screen.laptop && remaining-- > 0));
+  }, [deskId, monitors, riser, anchorCount, strip]);
   const lightIndex = setup.ergoArch
     ? ergoArchScreenIndex(monitors.screens, monitors.screens.map((_, index) => screenRig(monitors, index, deskId, riser)))
     : -1;
@@ -74,6 +81,6 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
   return <group name="monitor-cable-routing">
     {lightRoute && <CablePlug socket={strip.usbC} usb />}
     {lightRoute && <CableTube path={lightPath} radius={1.45} color="#252729" />}
-    {routes.map((route, index) => route && <Cable key={index} route={route} kitFinish={kitFinish} trayOnly={trayOnly || hideDisplays} />)}
+    {routes.map((route, index) => route && <Cable key={index} route={route} accent={accents[index % accents.length]} kitFinish={kitFinish} trayOnly={trayOnly || hideDisplays} />)}
   </group>;
 }

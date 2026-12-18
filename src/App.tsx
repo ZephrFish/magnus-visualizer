@@ -1,15 +1,17 @@
-import { ShopPanel } from './ShopPanel';
+import type { Group } from 'three';
+import { SharePanel } from './sharing/SharePanel';
+import { sharedSetup } from './sharing/links';
+import { CablesPanel } from './panels/CablesPanel';
+import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { useEffect } from 'react';
-import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Cable, Save } from 'lucide-react';
-import { sections, categories, sharedSetup, type Section, type Target, type AccessoryId } from './studio';
-import { travel, useHistory } from './store';
+import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
+import { sections, categories, type Section, type Target, type AccessoryId } from './studio';
+import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
-import { Component, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deskIds, evidence, finishes, getDesk, type DeskId, type Finish } from './catalog';
 import { defaultSetup, type CameraPose, type Setup, type View } from './setup';
-import { useStore } from './store';
-import SetupLibrary from './SetupLibrary';
+import SetupLibrary from './sharing/SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeDualMount, changeMountSurface, makeLaptopLayout, makeLayout, offersDualMount, screenRig, supportsRiserMount,
@@ -72,18 +74,22 @@ export default function App() {
   const [panel, setPanel] = useState<Target | 'shop' | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
   const [saveRequest, setSaveRequest] = useState(0);
   const [picked, setPicked] = useState<Target>();
-  const [notice,setNotice] = useState('');
   const {past,future} = useHistory();
   const selectedAccessory = panel && panel in categories ? panel as AccessoryId : undefined;
-  const category = selectedAccessory ? categories[selectedAccessory] : panel==='cables' ? 'accessories' : panel;
-  const shareURL = panel === 'share' ? location.origin + location.pathname + '#setup=' + encodeURIComponent(JSON.stringify(active)) : '';
+  const category = selectedAccessory ? categories[selectedAccessory] : panel;
+  const modelRef = useRef<Group>(null);
+  const [cloneError,setCloneError] = useState('');
   const [incoming,setIncoming] = useState(()=>sharedSetup(location.hash));
   function open(next?: typeof panel) {
+    if (next === 'share') {
+      setHideDisplays(false);
+      setShowJaws(false);
+      setIsolate(false);
+    }
     setBrowsingLayouts(false);
     setPanel(next);
     setSaveRequest(0);
     setPicked(undefined);
-    setNotice('');
     setSnapStatus('');
     setMovementStatus('');
     if(next!=='monitors') setMonitorDragMode('position');
@@ -98,7 +104,7 @@ export default function App() {
   }
   useEffect(()=>{
     function key(e: KeyboardEvent) {
-      if(document.querySelector('dialog[open]')) return;
+      if(incoming || document.querySelector('dialog[open]')) return;
       if(e.key==='Escape') open();
       if(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='z'){
@@ -113,7 +119,7 @@ export default function App() {
       window.removeEventListener('keydown',key);
       window.removeEventListener('hashchange', receiveLink);
     };
-  },[]);
+  },[incoming]);
   const previewRef = useRef<HTMLElement>(null);
   const [cameraReset, setCameraReset] = useState(0);
   const [setupLoad, setSetupLoad] = useState(0);
@@ -148,7 +154,7 @@ export default function App() {
   ];
 
   const panelTitle = selectedAccessory ? accessories.find(item=>item.id===selectedAccessory)?.label :
-    panel && panel in sections ? sections[panel as Section][0] :
+    panel==='cables' ? 'Cable management' : panel && panel in sections ? sections[panel as Section][0] :
     panel==='shop'?'Shop this setup':panel==='library'?'My setups':panel==='info'?'Dimensions & sources':panel==='share'?'Share setup':panel==='view'?'View':'Cables & power';
   const accessoryPanel = (id: AccessoryId) => ({hidden:selectedAccessory!==id,className:'accessory-detail'});
   const sectionProps = (id: Target | "view") => ({hidden:panel!==id});
@@ -427,6 +433,42 @@ export default function App() {
   const traySource = active.deskId === 'magnus-pro-compact' || active.deskId === 'magnus-pro-xxl'
     ? evidence.launch : evidence.tray;
 
+  if (incoming) {
+    const dismiss = () => {
+      history.replaceState(null,'',location.pathname + location.search);
+      setIncoming(undefined);
+      setCloneError('');
+      open();
+    };
+    return <>
+      <header className="bar"><h1>MAGNUS <span>Studio</span></h1>
+        <div className="grow"/>
+        <button onClick={dismiss}>My workspace</button>
+        <button className="primary" onClick={() => {
+          try {
+            useStore.getState().cloneShared(incoming);
+            loadSetup(incoming);
+            dismiss();
+            open('library');
+          } catch (error) {
+            setCloneError(error instanceof Error ? error.message : 'Unable to clone setup.');
+          }
+        }}>Clone setup</button>
+      </header>
+      <main>
+        <div className="incoming" role="status">{cloneError || 'Shared setup · Preview'}</div>
+        <section className="viewer" aria-label="Shared desk preview"><div className="scene">
+          <ViewportBoundary><Suspense fallback={<div className="scene-message">Loading shared setup…</div>}>
+            <DeskScene key={location.hash} setup={incoming} readOnly selectedScreen={0} isolate={false}
+              hideDisplays={false} monitorDragMode="position" showJaws={false}
+              cameraReset={0} setupLoad={0} renderedLidAngle={renderedLidAngle}
+              onPick={()=>{}} onCameraChange={()=>{}} onAdjustment={()=>{}} onContact={()=>{}} onLidMoving={()=>{}}/>
+          </Suspense></ViewportBoundary>
+        </div></section>
+      </main>
+    </>;
+  }
+
   return (
     <>
 
@@ -434,7 +476,7 @@ export default function App() {
         <h1>MAGNUS <span>Studio</span></h1>
         <button aria-label="My setups" onClick={()=>open(panel==='library'?undefined:'library')}>My Setup <ChevronDown size={16}/></button>
         <div className="grow"/>
-        <button aria-label="Reset setup" title="Clear setup and return to a bare desk" onClick={resetSetup}>
+        <button aria-label="Reset setup" title="Reset to desk and default cable accessories" onClick={resetSetup}>
           <RotateCcw/><span>Reset setup</span>
         </button>
         <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
@@ -451,26 +493,15 @@ export default function App() {
             return <button key={id} aria-expanded={category===id} onClick={()=>open(panel===id?undefined:id)}><Icon/>{label}</button>
           })}
         </nav>
-        {incoming && <div className="incoming">Open shared setup?
-          <button onClick={()=>{loadSetup(incoming);setIncoming(undefined);history.replaceState(null,'',location.pathname);open()}}>Open</button>
-          <button onClick={()=>{setIncoming(undefined);history.replaceState(null,'',location.pathname)}}>Cancel</button>
-        </div>}
         <section hidden={!panel} className="controls" aria-label="Configuration">
           <div className="panel-title">
-            {(selectedAccessory || panel==='cables') && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
+            {selectedAccessory && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
             <h2>{panelTitle}</h2>
             <button aria-label="Close panel" onClick={()=>open()}><X/></button>
           </div>
           <div className="panel-body" key={panel}>
             {panel==='shop' && <ShopPanel setup={active}/>}
-            {panel==='share' && <>
-              <p className="secondary">This link includes your current desk and camera position.</p>
-              <input aria-label="Setup link" readOnly value={shareURL} onFocus={e=>e.target.select()}/>
-              <button className="button primary" onClick={async()=>{
-                try { await navigator.clipboard.writeText(shareURL);setNotice('Link copied') }
-                catch {setNotice('Select and copy the link above.')}
-              }}>{notice || 'Copy link'}</button>
-            </>}
+            {panel === 'share' && <SharePanel active={active} modelRef={modelRef} />}
             {panel==='library' && <SetupLibrary saveRequest={saveRequest} onLoad={setup=>{loadSetup(setup);open()}}/>}
             <div {...sectionProps('desk')}>
               <div className="products">
@@ -554,7 +585,6 @@ export default function App() {
                     {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
                   </button>)}
               </div>
-              {panel==='accessories' && <button className="row" onClick={()=>open('cables')}><Cable/> Cables & power</button>}
             </>}
               <div {...accessoryPanel('riser')}>
                 <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>
@@ -754,23 +784,7 @@ export default function App() {
                   </select>
                 </label>}
               </div>
-            <div className="control-group accessory-control configuration-panel" {...sectionProps('cables')}>
-              {automaticStrip ? <small className="secondary">Power strip included with cables</small> : <label><input type="checkbox" checked={!!active.powerStrip} onChange={(event) => {
-                const checked = event.target.checked;
-                change({ powerStrip: checked ? true : undefined });
-              }} /> {powerStripSpec.name}</label>}
-              {pcMount && <p className="secondary">PC power runs to the strip.{hasMonitor && ' Each monitor connects to the graphics card through its arm guides.'} The rear tray exit and PC ports are estimated.</p>}
-              {monitors.mountSurface === 'riser' && <small className="secondary">Cables curve from the riser’s rear edge into the tray slot. Magnetic anchors attach to the riser.</small>}
-              {hasMonitor && <label><input type="checkbox" checked={!!active.cableKit}
-                onChange={(event) => change({ cableKit: event.target.checked ? 'auto' : undefined })} /> {cableKitSpec.name}</label>}
-              {hasMonitor && active.cableKit && <label className="monitor-field stacked-field">
-                <span>Cable hardware finish</span>
-                <AccessoryFinish value={active.cableKit === 'auto' ? undefined : active.cableKit}
-                  onChange={(finish) => change({ cableKit: finish ?? 'auto' })} />
-              </label>}
-              {(active.powerStrip || automaticStrip) && <button type="button" className="button button-small"
-                onClick={() => { setIsolate(!!riser || monitors.screens.length > 0); showView('tray'); }}>Inspect tray</button>}
-            </div>
+            {panel === 'cables' && <CablesPanel active={active} change={change} showView={showView} setIsolate={setIsolate} />}
 
             <div {...sectionProps('view')}>
               <div className="views-grid">
@@ -936,7 +950,7 @@ export default function App() {
             <div className="scene">
               <ViewportBoundary>
                 <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
-                  <DeskScene selection={picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
+                  <DeskScene modelRef={modelRef} selection={picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
                       if(target!==panel) open(target);
                       setPicked(target);
                       if (target === 'monitors') {

@@ -79,6 +79,7 @@ export function useSceneDrag(
   onLidMoving: () => void,
   cameraReset: number,
   monitorDragMode: MonitorDragMode,
+  readOnly = false,
 ) {
   const { camera, gl, scene } = useThree();
   const [hover, setHover] = useState<Grip | null>(null);
@@ -86,6 +87,7 @@ export function useSceneDrag(
   const [guide, setGuide] = useState<SnapGuide>();
 
   useLayoutEffect(() => {
+    if (readOnly) return;
     const canvas = gl.domElement;
     const initialCursor = canvas.style.cursor;
     const raycaster = new Raycaster();
@@ -562,7 +564,7 @@ export function useSceneDrag(
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
-  }, [boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
+  }, [readOnly, boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
     pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
 
   return { hover, preview, guide };

@@ -1,7 +1,7 @@
 import MidTowerCase from './MidTowerCase';
 import EvoCase from './EvoCase';
 import PcCableScene from './PcCableScene';
-import { hasCables, rgbOutlet } from './powerStrip';
+import { includesPowerStrip, rgbOutlet } from './powerStrip';
 import type { SnapGuide } from './monitorSnap';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
@@ -32,6 +32,8 @@ import { pcMountGeometry } from './pcMount';
 import { productNames, type Target } from './studio';
 
 interface SceneProps {
+  modelRef?: RefObject<Group | null>;
+  readOnly?: boolean;
   onPick: (target?: Target, index?: number) => void;
   selection?: Target;
   selectedScreen: number;
@@ -188,10 +190,10 @@ function EthernetScene({ deskId, height, extender }: {
   </group>;
 }
 
-function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
+function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
   renderedLidAngle, setupLoad, cameraReset }: Omit<SceneProps, 'onCameraChange'>) {
   const { hover, preview: motion, guide } = useSceneDrag(committed, renderedLidAngle, onAdjustment, onContact, onLidMoving,
-    cameraReset, monitorDragMode);
+    cameraReset, monitorDragMode, readOnly);
   const setup = motion ? { ...committed, ...motion } : committed;
   const desk = getDesk(setup.deskId);
   const colors = finishes[setup.finish];
@@ -224,7 +226,7 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJa
   });
 
   return (
-    <group name="desk">
+    <group ref={modelRef} name="desk">
       {!isolate && casters && [-1, 1].flatMap((side) => levelerPositions.map(({ end, z }) =>
         <CasterScene key={side + '/' + end} x={side * layout.legCenterX} z={z} end={end}
           locked={casters.locked} />))}
@@ -234,9 +236,11 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJa
             height={setup.height} color={colors.frame} powered={side === -1} hasCasters={!!setup.casters} />
         ))}
         {!isolate && setup.ethernet && <EthernetScene deskId={setup.deskId} height={setup.height} extender={setup.ethernet} />}
-        {!isolate && setup.cableKit && setup.monitors.screens.some((screen) => !screen.laptop) &&
-          <LegSheath deskId={setup.deskId} height={setup.height} side={setup.ethernet?.leg === 'right' ? 'left' : 'right'}
-            finish={setup.cableKit === 'auto' ? setup.finish : setup.cableKit} />}
+        {!isolate && setup.cableKit && setup.monitors.screens.some(screen => !screen.laptop) &&
+          (['left','right'] as const).map(side => setup.ethernet?.leg !== side &&
+            <LegSheath key={side} deskId={setup.deskId} height={setup.height} side={side}
+              wired={side === (setup.ethernet?.leg === 'right' ? 'left' : 'right')} design={setup.cableTheme}
+              finish={setup.cableKit === 'auto' ? setup.finish : setup.cableKit!} />)}
         <group position-y={mm(layout.liftY)}>
           {!isolate && <>
             <group userData={{ dragSection: 'height' }}>
@@ -286,7 +290,7 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJa
           {!isolate && setup.pcMount && <PcMountScene deskId={setup.deskId} mount={setup.pcMount} finish={setup.pcMount.caseFinish ?? setup.finish} />}
           {!isolate && setup.riser && <DeskRiser deskId={setup.deskId} riser={setup.riser} deskFinish={setup.finish}
             cutaway={showJaws} highlighted={hover?.section === 'riser'} />}
-          {(setup.powerStrip || hasCables(setup)) && <PowerStripScene deskId={setup.deskId} />}
+          {includesPowerStrip(setup) && <PowerStripScene deskId={setup.deskId} />}
           {!isolate && setup.boomArm && <BoomArmScene setup={setup} />}
           {setup.speakerStands && <SpeakerCableScene setup={setup} trayOnly={isolate} />}
           {!isolate && setup.speakerStands && <SpeakerMountScene setup={setup} />}
@@ -627,7 +631,7 @@ export default function DeskScene(props: SceneProps) {
     <Canvas shadows={{type:PCFShadowMap}} dpr={[1, 1.5]} camera={{ fov: 36, near: 0.02, far: 30 }}
       fallback={<div className="scene-message">3D preview requires WebGL 2. Dimensions remain available.</div>}>
       <Studio finish={props.setup.finish} />
-      <Selection {...props} />
+      {!props.readOnly && <Selection {...props} />}
       <Desk {...props} />
       <CameraRig {...props} frame={frame} />
     </Canvas>

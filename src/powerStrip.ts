@@ -8,6 +8,10 @@ export function hasCables(setup: Setup) {
     !!setup.boomArm || !!setup.ethernet || !!(setup.magrgb && magrgbGeometry(setup.deskId));
 }
 
+export function includesPowerStrip(setup: Setup) {
+  return !!setup.powerStrip || hasCables(setup);
+}
+
 export const powerStripSpec = {
   name: 'Power Strip Surge Protector',
   acCount: 6,
