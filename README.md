@@ -21,7 +21,7 @@ Run `npm test` for the test suite and `npm run build` for type checking and a pr
 
 ## Contributing
 
-[Report a bug or request a feature](https://github.com/nneeranjun/magnus-visualizer/issues/new/choose). For code changes, see the [contribution guide](CONTRIBUTING.md) and [code map](AGENTS.md#where-to-work). Pull requests run tests and a production build through GitHub Actions.
+[Report a bug or request a feature](https://github.com/nneeranjun/magnus-visualizer/issues/new/choose). For code changes, see the [contribution guide](CONTRIBUTING.md), [pull request policy](CONTRIBUTING.md#pull-request-policy) and [code map](AGENTS.md#where-to-work). Pull requests run tests and a production build through GitHub Actions.
 
 Report security concerns [privately](SECURITY.md). Setup links contain your configuration, so use a sample setup when posting one publicly.
 

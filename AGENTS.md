@@ -24,7 +24,11 @@ Preserve the camera when changing tabs or desk sizes. Prefer direct dragging and
 3. Inspect affected flows in a WebGL 2 browser at desktop and narrow widths. For setup changes, check undo, reload, share and clone. Report any checks you could not run.
 4. Keep generated builds out of Git. Push only when requested. Netlify handles deployment from GitHub.
 
-## Pull request visuals
+## Pull requests
+
+Follow the [pull request policy](CONTRIBUTING.md#pull-request-policy) and use the [PR template](.github/pull_request_template.md). Keep the PR in draft while required checks or evidence are pending.
+
+### Visual evidence
 
 PRs that change what users see or how they interact with the visualizer must include visual evidence in the PR description.
 
