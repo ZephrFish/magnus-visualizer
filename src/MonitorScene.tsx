@@ -1,3 +1,4 @@
+import { monitorWallpaper } from './monitorWallpaper';
 import { ergoArchScreenIndex } from './ergoArch';
 import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Path, Quaternion, Shape, Vector3 } from 'three';
@@ -207,27 +208,6 @@ function panelGeometry(width: number, height: number, front: number, back: numbe
   return geometry;
 }
 
-// Two luminous curves meet at the panel edges, including on adjacent screens.
-const wallpaper = {
-  vertexShader: `varying vec2 point;
-    void main() {
-      point = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }`,
-  fragmentShader: `varying vec2 point;
-    void main() {
-      float x = point.x * 6.283185;
-      float y = point.y - 0.5;
-      float a = abs(y - 0.18*sin(x));
-      float b = abs(y + 0.13*sin(x) + 0.04*cos(x));
-      float glow = exp(-13.0*a) + 0.65*exp(-15.0*b);
-      vec3 color = vec3(0.004,0.011,0.024) + vec3(0.045,0.23,0.55)*glow;
-      color += vec3(0.44,0.65,0.82)*(exp(-160.0*a)+0.6*exp(-120.0*b));
-      gl_FragColor = vec4(color, 1.0);
-      #include <colorspace_fragment>
-    }`,
-};
-
 function Display({ screen, index, highlighted, fineAdjustments }: {
   screen: Monitor; index: number; highlighted: boolean; fineAdjustments: boolean;
 }) {
@@ -248,7 +228,7 @@ function Display({ screen, index, highlighted, fineAdjustments }: {
       headOffset - curveDepth(screen.offsetX, screen.radius)])}>
       <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color={highlighted ? "#3288ff" : "#25272b"} roughness={0.72} /></mesh>
       <mesh geometry={face} receiveShadow>
-        <shaderMaterial {...wallpaper} />
+        <meshBasicMaterial map={monitorWallpaper()} toneMapped={false} />
       </mesh>
       {fineAdjustments && <group position={metres([width / 2 - 22, height / 2 - 22, curveDepth(width / 2 - 22, screen.radius) + screen.depth / 2])}
         userData={{ dragIndex: index, dragSection: 'rotation' }}>

@@ -1,3 +1,4 @@
+import { wallpaperName } from '../monitorWallpaper';
 import {
   AdditiveBlending,
   Color,
@@ -26,7 +27,7 @@ export function modelSnapshot(root: Object3D) {
   function surface(source: Material) {
     const cached = materials.get(source);
     if (cached) return cached;
-    // Viewer shaders aren't portable. Give glass and displays standard materials.
+    // Approximate custom glass shaders with a portable material.
     const mat =
       source instanceof ShaderMaterial
         ? source.transparent
@@ -92,7 +93,10 @@ export async function downloadModel(root: Group, format: ModelFormat, filename: 
     const mtl = new Map<string, string>();
     for (const part of model.children) {
       const mat = (part as Mesh).material as MeshStandardMaterial;
-      const color = mat.color?.clone().convertLinearToSRGB() ?? new Color(0xffffff);
+      // OBJ only carries solid colors, so keep the blue screen fallback.
+      const color = mat instanceof MeshBasicMaterial && mat.map?.name === wallpaperName
+        ? new Color(0x194675).convertLinearToSRGB()
+        : mat.color?.clone().convertLinearToSRGB() ?? new Color(0xffffff);
       mtl.set(
         mat.name,
         ['newmtl ' + mat.name, 'Kd ' + color.toArray().join(' '), 'd ' + mat.opacity, ''].join('\n'),

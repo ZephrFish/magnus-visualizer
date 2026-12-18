@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import { monitorWallpaper } from '../src/monitorWallpaper';
 import { modelSnapshot } from '../src/sharing/exportModel';
 
 test('downloads retain world transforms and instanced keys while omitting hidden helpers', () => {
@@ -21,4 +22,19 @@ test('downloads retain world transforms and instanced keys while omitting hidden
   expect((model.children[0] as Mesh).material).toMatchObject({ color: new Color('red') });
   expect(keys.parent).toBe(desk);
   expect(keys.material.color.getHex()).toBe(0xffffff);
+});
+
+test('monitor snapshots share an unlit sRGB texture with the bright crest above the left quarter', () => {
+  const group = new Group();
+  const map = monitorWallpaper();
+  group.add(new Mesh(new BoxGeometry(), new MeshBasicMaterial({ map, toneMapped: false })));
+  const display = modelSnapshot(group).children[0] as Mesh<BoxGeometry, MeshBasicMaterial>;
+  expect(display.material.isMeshBasicMaterial).toBe(true);
+  expect(display.material.map).toBe(monitorWallpaper());
+  expect(map.colorSpace).toBe('srgb');
+  const { width, height, data } = map.image;
+  const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  const red = (v: number) => pixels[4 * (Math.floor(v * height) * width + width / 4)];
+  expect(red(0.68)).toBeGreaterThan(150);
+  expect(red(0.32)).toBeLessThan(80);
 });
