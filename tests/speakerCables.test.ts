@@ -15,9 +15,8 @@ describe('MR3 cable routing', () => {
     expect(aimed.power).toEqual(neutral.power);
   });
 
-  it('takes AC power to the spare strip outlet, or leaves the plug in the tray', () => {
-    expect(speakerCableRoutes(setup)?.socket).toBeUndefined();
-    expect(speakerCableRoutes({ ...setup, powerStrip: true })?.socket)
+  it('takes AC power to the spare strip outlet automatically', () => {
+    expect(speakerCableRoutes(setup)?.socket)
       .toEqual(powerStripGeometry(setup.deskId).sockets.at(-1));
   });
 });

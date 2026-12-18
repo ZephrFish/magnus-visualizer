@@ -25,7 +25,8 @@ describe('MAGRGB and magnetic cable management', () => {
     const [x, , z] = route.anchor!;
     const path = roundedCable(route.points);
     expect(x).toBe(route.entry.x);
-    const centerline = path.filter((point) => Math.abs(point.z - z) <= cableKitSpec.anchor.depth / 2);
+    // The return run inside the tray also passes under the anchor.
+    const centerline = path.filter((point) => point.y >= -getDesk(id).thickness && Math.abs(point.z - z) <= cableKitSpec.anchor.depth / 2);
     expect(centerline.length).toBeGreaterThan(0);
     for (const point of centerline) {
       expect(point.y - cableRadius).toBeGreaterThanOrEqual(2.4);

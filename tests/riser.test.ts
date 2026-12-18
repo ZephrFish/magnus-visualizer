@@ -44,14 +44,12 @@ describe('MAGNUS Desk Riser', () => {
     expect(supportsRiserMount(makeLayout('stacked'))).toBe(false);
   });
 
-  it('keeps the modeled XL lid clear of an arm clamp on the shelf', () => {
-    const model = { ...defaultSetup, deskId: 'magnus-pro-xl' as const, riser,
-      monitors: changeMountSurface(makeLayout('single'), 'riser') };
-    const checked = guardCover(model, 100);
-    expect(checked.hit).toMatchObject({ first: 'clamp for arm 1', second: 'tray lid' });
-    expect(checked.cover).toBeGreaterThan(0);
-    expect(checked.cover).toBeLessThan(100);
-    expect(contacts({ ...model, cover: checked.cover })).toEqual([]);
+  it.each(deskIds)('opens fully beneath single and dual riser clamps on %s', deskId => {
+    for (const layout of [makeLayout('single'), makeLayout('dual'), changeDualMount(makeLayout('dual'), 'separate')]) {
+      const model = { ...defaultSetup, deskId, riser, monitors: changeMountSurface(layout, 'riser') };
+      expect(guardCover(model, 100)).toEqual({ cover: 100, hit: undefined });
+      expect(guardCover({ ...model, cover: 100 }, 0)).toEqual({ cover: 0, hit: undefined });
+    }
   });
 
   it('round-trips the accessory and mount surface and still imports M2 layouts', () => {
@@ -78,8 +76,7 @@ describe('MAGNUS Desk Riser', () => {
     expect(placement.riser).toEqual(riser);
     expect(placement.monitors.mountSurface).toBe('riser');
     expect(placement.monitors.screens).toEqual([{ ...screen, pose: fresh.screens[0].pose }]);
-    expect(placement.cover).toBeLessThan(100);
-    expect(placement.cover).toBeGreaterThan(0);
+    expect(placement.cover).toBe(100);
     expect(contacts({ ...model, ...placement })).toEqual([]);
     expect(guardCover({ ...model, ...placement }, 100).cover).toBe(placement.cover);
   });
@@ -135,7 +132,7 @@ describe('MAGNUS Desk Riser', () => {
     const model = { ...defaultSetup, deskId: 'magnus-pro-xl' as const, riser: { ...riser, x: 80 }, cover: 100 };
     const mounted = fitOnInstalledRiser(model, makeLayout('dual', 'single', 'separate'))!;
     expect(mounted.monitors.mountSurface).toBe('riser');
-    expect(mounted.cover).toBeLessThan(model.cover);
+    expect(mounted.cover).toBe(model.cover);
     expect(screenRig(mounted.monitors, 1, model.deskId, model.riser).clampX).toBe(260);
     expect(contacts({ ...model, ...mounted })).toEqual([]);
   });

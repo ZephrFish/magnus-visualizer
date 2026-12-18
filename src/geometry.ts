@@ -4,12 +4,15 @@ export const mm = (value: number) => value / 1000;
 
 // Reviewable visual parameters. These values have no authority for fit or clearance.
 export const preview = {
-  maxCoverAngle: 75,
+  // Riser gallery side elevation M-RISER-BLACK_01, scaled using the
+  // 124 mm shelf. The open panel extends roughly 51 mm below the top.
+  // Pivot offsets and the upright stop remain visual estimates.
+  maxCoverAngle: 90,
   coverThickness: 18,
   coverCableGap: 19,
   coverEndInset: 3,
-  coverPivotInset: 6,
-  coverPivotDrop: 8,
+  coverPivotInset: 36,
+  coverPivotDrop: 15,
   footWidth: 72,
   footDepth: 645,
   footHeight: 26,

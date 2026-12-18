@@ -91,23 +91,23 @@ export function keyboardLayout(id: KeyboardId) {
   return { keys, knob };
 }
 
-export function desktopDevicePlacement(deskId: DeskId, keyboard?: KeyboardId) {
+export function desktopDevicePlacement(deskId: DeskId, keyboard: KeyboardId) {
   const { front } = deskGeometry(deskId, 0);
-  return { z: front - 130, mouseX: keyboard ? keyboards[keyboard].width / 2 + 125 : 220 };
+  return { z: front - 130, mouseX: keyboards[keyboard].width / 2 + 125 };
 }
 
-export function clampDeviceOffset(deskId: DeskId, keyboard: KeyboardId | undefined, mouse: boolean,
+export function clampDeviceOffset(deskId: DeskId, keyboard: KeyboardId,
   offset: DeviceOffset = [0, 0], riser?: Riser): DeviceOffset {
   const { split, front } = deskGeometry(deskId, 0);
   const { z, mouseX } = desktopDevicePlacement(deskId, keyboard);
-  const halfWidth = keyboard ? keyboards[keyboard].width / 2 : 0;
-  const halfDepth = keyboard ? keyboards[keyboard].depth / 2 : 0;
+  const halfWidth = keyboards[keyboard].width / 2;
+  const halfDepth = keyboards[keyboard].depth / 2;
   const mouseHalfWidth = (mouseSpec.width * Math.cos(mouseAngle) + mouseSpec.depth * Math.sin(mouseAngle)) / 2;
   const mouseHalfDepth = (mouseSpec.depth * Math.cos(mouseAngle) + mouseSpec.width * Math.sin(mouseAngle)) / 2;
-  const left = keyboard ? -halfWidth : mouseX - mouseHalfWidth;
-  const right = mouse ? mouseX + mouseHalfWidth : halfWidth;
-  const back = mouse ? Math.min(keyboard ? -halfDepth : Infinity, mouseZ - mouseHalfDepth) : -halfDepth;
-  const forward = mouse ? Math.max(keyboard ? halfDepth : -Infinity, mouseZ + mouseHalfDepth) : halfDepth;
+  const left = -halfWidth;
+  const right = mouseX + mouseHalfWidth;
+  const back = Math.min(-halfDepth, mouseZ - mouseHalfDepth);
+  const forward = Math.max(halfDepth, mouseZ + mouseHalfDepth);
   const halfDesk = getDesk(deskId).width / 2;
   const margin = 8;
   const column = riser && riserGeometry(deskId, riser.x).clamps[0].column;

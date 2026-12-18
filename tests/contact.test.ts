@@ -59,17 +59,13 @@ describe('preview collision geometry', () => {
     expect(contacts({ ...model, monitors: guarded.monitors })).toEqual([]);
   });
 
-  it('stops the tray lid at an obstruction that only intersects the middle of its swing', () => {
+  it('clears the lower link that the previous rear-edge pivot struck', () => {
     const model = { ...defaultSetup, cover: 0, monitors: pose(makeLayout('single'), 0, {
       baseYaw: 142, elbowYaw: -158, lift: 40, yaw: -74, tilt: 42, roll: -40,
     }) };
     expect(contacts(model)).toEqual([]);
     expect(contacts({ ...model, cover: 100 })).toEqual([]);
-    const guarded = guardCover(model, 100);
-    expect(guarded.hit).toMatchObject({ first: 'arm 1 lower link', second: 'tray lid' });
-    expect(guarded.cover).toBeGreaterThan(0);
-    expect(guarded.cover).toBeLessThan(100);
-    expect(contacts({ ...model, cover: guarded.cover })).toEqual([]);
+    expect(guardCover(model, 100)).toEqual({ cover: 100, hit: undefined });
   });
 
   it('rejects widening one screen into the neighboring screen', () => {

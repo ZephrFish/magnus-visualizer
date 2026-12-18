@@ -1,4 +1,4 @@
-import { curveDepth, headOffset, screenSize, type Monitor } from './monitors';
+import { curveDepth, headOffset, plateBack, screenSize, type Monitor } from './monitors';
 import type { Point } from './setup';
 
 export const ergoArchSpec = {
@@ -15,9 +15,26 @@ export const ergoArchSpec = {
   manual: 'https://assets.secretlab.co/assets/secretlab-ergoarch-monitor-light-bar-add-on-assembly-guide-en.pdf',
 } as const;
 
+// Standard and Heavy Duty plates share the same rear contact plane.
+// The guide publishes the overall connector size. Pad and hinge details
+// below are estimates from the installed view and assembly pages 2–4.
+export const ergoMount = {
+  padWidth: 16, padHeight: 60, padDepth: 20,
+  padX: (ergoArchSpec.baseWidth - 16) / 2,
+  contactZ: plateBack,
+  bridgeY: 36,
+  hinge: [0, 54, -4] as Point,
+  usb: [0, 36, -15] as Point,
+  cableExit: [0, 36, -32] as Point,
+};
+
+export function acceptsErgoArch(screen: Monitor) {
+  return !screen.laptop && screen.pose.roll === 0;
+}
+
 export function ergoArchScreenIndex(screens: Monitor[], rigs: { pivot: Point }[]) {
   return rigs.reduce((best, rig, index) => {
-    if (screens[index].laptop) return best;
+    if (!acceptsErgoArch(screens[index])) return best;
     return best < 0 || rig.pivot[1] > rigs[best].pivot[1] ? index : best;
   }, -1);
 }
@@ -26,19 +43,23 @@ export function ergoArchScreenIndex(screens: Monitor[], rigs: { pivot: Point }[]
 // the assembly drawing and uses the screen envelope to place the task light.
 export function ergoArchGeometry(screen: Monitor, heightOffset = 0) {
   const { width, height } = screenSize(screen);
-  const base: Point = [0, 9, headOffset - 10];
-  const lower: Point = [0, 43, headOffset - 32];
+  const base: Point = [0, (ergoArchSpec.baseHeight - ergoMount.padHeight) / 2, plateBack];
+  const lower = ergoMount.hinge;
   const top = height / 2 - screen.offsetY;
   const rise = Math.max(ergoArchSpec.minHeight, Math.min(ergoArchSpec.maxHeight, top + 45 - base[1]));
   const farEdge = Math.min(width / 2, ergoArchSpec.length / 2 + Math.abs(screen.offsetX));
   const screenFront = headOffset + screen.depth + curveDepth(farEdge, screen.radius) - curveDepth(screen.offsetX, screen.radius);
-  const knee: Point = [0, base[1] + rise + 10, headOffset - 35];
+  const knee: Point = [0, base[1] + rise + 10, lower[2] - 46];
   const light: Point = [0, base[1] + rise, Math.min(base[2] + ergoArchSpec.reach, screenFront + 48)];
   const lowerLength = Math.hypot(knee[1] - lower[1], knee[2] - lower[2]);
   const upperLength = Math.hypot(light[1] - knee[1], light[2] - knee[2]);
   const depth = light[2] - lower[2];
   const reach = lowerLength + upperLength - 12;
-  const maxY = lower[1] + Math.sqrt(Math.max(0, reach ** 2 - depth ** 2));
+  // Stop before the lower link can lean into the handle or screen back.
+  const forwardLimit = 6;
+  const clearanceY = lower[1] + Math.sqrt(Math.max(0, lowerLength ** 2 - (forwardLimit - lower[2]) ** 2))
+    + Math.sqrt(Math.max(0, upperLength ** 2 - (light[2] - forwardLimit) ** 2));
+  const maxY = Math.min(clearanceY, lower[1] + Math.sqrt(Math.max(0, reach ** 2 - depth ** 2)));
   const minY = Math.min(light[1], top + ergoArchSpec.diameter / 2 + 14);
   const targetY = Math.min(Math.max(light[1], maxY), Math.max(minY, light[1] + heightOffset));
   if (targetY === light[1]) return { base, lower, knee, light };

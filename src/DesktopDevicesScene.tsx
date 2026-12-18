@@ -182,14 +182,14 @@ function Mouse() {
   </group>;
 }
 
-export default function DesktopDevicesScene({ deskId, keyboard, mouse, hasMat, offset, riser }: {
-  deskId: DeskId; keyboard?: KeyboardId; mouse?: true; hasMat: boolean; offset?: DeviceOffset; riser?: Riser;
+export default function DesktopDevicesScene({ deskId, keyboard, hasMat, offset, riser }: {
+  deskId: DeskId; keyboard: KeyboardId; hasMat: boolean; offset?: DeviceOffset; riser?: Riser;
 }) {
   const { z, mouseX } = desktopDevicePlacement(deskId, keyboard);
-  const [x, dz] = clampDeviceOffset(deskId, keyboard, !!mouse, offset, riser);
+  const [x, dz] = clampDeviceOffset(deskId, keyboard, offset, riser);
   return <group position={[mm(x), mm(hasMat ? magpadPreview.thickness : 0), mm(z + dz)]}
     userData={{ dragSection: 'desktop-devices' }}>
-    {keyboard && <Keyboard key={keyboard} id={keyboard} />}
-    {mouse && <group position={[mm(mouseX), 0, mm(mouseZ)]} rotation-y={mouseAngle}><Mouse /></group>}
+    <Keyboard key={keyboard} id={keyboard} />
+    <group position={[mm(mouseX), 0, mm(mouseZ)]} rotation-y={mouseAngle}><Mouse /></group>
   </group>;
 }

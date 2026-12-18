@@ -1,8 +1,10 @@
-import { ergoArchScreenIndex } from './ergoArch';
+import { ergoArchScreenIndex, ergoMount } from './ergoArch';
 import { Vector3 } from 'three';
+import { linkDimensions } from './contact';
 import { screenRig } from './monitors';
 import { useMemo } from 'react';
-import { CableTube } from './CableTube';
+import { trayLead } from './trayLead';
+import { CableTube, CablePlug } from './CableTube';
 import { CableAnchor } from './CableKitScene';
 import { mm } from './geometry';
 import { monitorCableRoute } from './monitorCables';
@@ -17,12 +19,9 @@ function Cable({ route, trayOnly, kitFinish }: {
   const { x, y, z, order } = route.rotation;
   const socket = route.stripSocket;
   return <group>
-    {!trayOnly && route.anchor && kitFinish && <CableAnchor at={route.anchor} finish={kitFinish} />}
-    <CableTube path={trayOnly ? route.trayPoints : route.points} color="#47665f" />
-    {socket && <mesh position={[mm(socket[0]), mm(socket[1] + 5.5), mm(socket[2])]} raycast={() => null}>
-      <boxGeometry args={[mm(20), mm(11), mm(23)]} />
-      <meshStandardMaterial color="#293433" roughness={0.76} />
-    </mesh>}
+    {!trayOnly && route.anchor && kitFinish && <CableAnchor at={route.anchor} rotation={route.anchorRotation} finish={kitFinish} />}
+    <CableTube path={trayOnly ? route.trayPoints : route.points} color="#292b2c" />
+    <CablePlug socket={socket} />
     {!trayOnly && <mesh position={plug} rotation={[x, y, z, order]} raycast={() => null}>
       <boxGeometry args={[mm(16), mm(8), mm(11)]} />
       <meshStandardMaterial color="#293433" roughness={0.76} metalness={0.18} />
@@ -33,27 +32,48 @@ function Cable({ route, trayOnly, kitFinish }: {
 export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
   setup: Setup; trayOnly: boolean; hideDisplays: boolean;
 }) {
-  const { deskId, monitors, riser, powerStrip, cableKit, finish } = setup;
+  const { deskId, monitors, riser, cableKit, finish } = setup;
   const kitFinish = cableKit === 'auto' ? finish : cableKit;
+  const strip = useMemo(() => powerStripGeometry(deskId), [deskId]);
   const routes = useMemo(() => {
-    const strip = powerStrip ? powerStripGeometry(deskId) : undefined;
     return monitors.screens.map((_, index) => monitorCableRoute(monitors, index, deskId, riser, strip, !!cableKit));
-  }, [deskId, monitors, riser, powerStrip, cableKit]);
+  }, [deskId, monitors, riser, cableKit, strip]);
   const lightIndex = setup.ergoArch
     ? ergoArchScreenIndex(monitors.screens, monitors.screens.map((_, index) => screenRig(monitors, index, deskId, riser)))
     : -1;
-  const lightRoute = lightIndex >= 0 ? monitorCableRoute(monitors, lightIndex, deskId, riser) : undefined;
+  const lightRoute = lightIndex >= 0 ? monitorCableRoute(monitors, lightIndex, deskId, riser, strip) : undefined;
   const lightRig = lightRoute ? screenRig(monitors, lightIndex, deskId, riser) : undefined;
-  const lightPath = lightRoute && lightRig && [
-    ...(!trayOnly && !hideDisplays ? [
-      new Vector3(12, -15, -19).applyEuler(lightRoute.rotation).add(new Vector3(...lightRig.vesa)),
-      ...lightRoute.points.slice(3, -lightRoute.trayPoints.length),
-    ] : []),
-    ...lightRoute.trayPoints,
-  ].map((point) => point.clone().add(new Vector3(4, 0, 0)));
-  if (lightPath && !trayOnly && !hideDisplays) lightPath[0].x -= 4;
+  const lightOffset = cableKit && monitors.mountSurface === 'riser' ? 18 : 5;
+  const lightPath: Vector3[] = [];
+  if (lightRoute && lightRig) {
+    if (!trayOnly) {
+      // The USB-C socket is on the stationary connector. Leave a loop
+      // behind the pivot before entering the upper arm's magnetic guide.
+      const local = (at: [number, number, number]) =>
+        new Vector3(...at).applyEuler(lightRoute.rotation).add(new Vector3(...lightRig.vesa));
+      const origin = new Vector3(...lightRig.vesa);
+      const towardElbow = new Vector3(...lightRig.elbow).sub(origin).normalize();
+      const side = new Vector3().crossVectors(new Vector3(0, 1, 0), towardElbow).normalize();
+      const down = new Vector3().crossVectors(side, towardElbow).normalize();
+      const rear = new Vector3(0, 0, -1).applyEuler(lightRoute.rotation);
+      if (side.dot(rear) < 0) side.negate();
+      const arm = linkDimensions(lightRig.mount === 'heavy');
+      const around = (along: number, across: number, below: number) =>
+        origin.clone().addScaledVector(towardElbow, along).addScaledVector(side, across).addScaledVector(down, below);
+      const margin = arm.width / 2 + 12;
+      const underside = arm.thickness / 2;
+      lightPath.push(local(ergoMount.cableExit), local([0, ergoMount.usb[1], -48]),
+        around(39, margin, -underside - 10), around(43, margin, underside + 10),
+        around(45, 5, underside + 5),
+        ...lightRoute.points.slice(4, -lightRoute.trayPoints.length)
+          .map((point, i) => point.clone().add(i === 0 ? side.clone().multiplyScalar(5)
+            : new Vector3(i >= 4 ? lightOffset : 5, 0, 0))));
+    }
+    lightPath.push(...trayLead(deskId, lightRoute.trayPoints[0].clone().add(new Vector3(lightOffset, 0, 0)), strip.usbC, 6));
+  }
   return <group name="monitor-cable-routing">
-    {lightPath && <CableTube path={lightPath} radius={1.45} color="#252729" />}
+    {lightRoute && <CablePlug socket={strip.usbC} usb />}
+    {lightRoute && <CableTube path={lightPath} radius={1.45} color="#252729" />}
     {routes.map((route, index) => route && <Cable key={index} route={route} kitFinish={kitFinish} trayOnly={trayOnly || hideDisplays} />)}
   </group>;
 }

@@ -266,8 +266,8 @@ export function parseSetup(value: unknown): Setup {
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
     ...(magrgb && { magrgb: magrgb as MagrgbColor }),
     ...(cableKit && { cableKit }),
-    ...(keyboard && { keyboard }),
-    ...(mouse && { mouse }),
+    // Older setups allowed either device alone. Keep the existing size, or pair a lone mouse with the 75% model.
+    ...((keyboard || mouse) && { keyboard: keyboard ?? 'q1', mouse: true as const }),
     ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
     ...(boomArm && { boomArm }),
     ...(boomArm === 'rear' && boomX !== undefined && { boomX }),

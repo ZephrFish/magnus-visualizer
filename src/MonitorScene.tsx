@@ -1,8 +1,9 @@
 import { ergoArchScreenIndex } from './ergoArch';
 import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Path, Quaternion, Shape, Vector3 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mm } from './geometry';
-import { clampGeometry, curveDepth, headOffset, screenRig, screenSize, type Monitor } from './monitors';
+import { clampGeometry, curveDepth, headOffset, plateBack, screenRig, screenSize, type Monitor } from './monitors';
 import { headRotation, linkDimensions } from './contact';
 import type { ArmSection } from './armDragPose';
 import type { MonitorDragMode, useSceneDrag } from './useSceneDrag';
@@ -21,13 +22,23 @@ function Solid({ position, size, color = ink.shell }: { position: Point; size: P
   </mesh>;
 }
 
+function Housing({ size, position, color, radius }: { size: Point; position: Point; color: string; radius: number }) {
+  const [width, height, depth] = size;
+  const shape = useMemo(() => new RoundedBoxGeometry(mm(width), mm(height), mm(depth), 3, mm(radius)),
+    [width, height, depth, radius]);
+  useEffect(() => () => shape.dispose(), [shape]);
+  return <mesh geometry={shape} position={metres(position)} castShadow receiveShadow>
+    <meshStandardMaterial color={color} metalness={0.28} roughness={0.6} />
+  </mesh>;
+}
+
 function Round({ at, radius, height, color = ink.joints, face = 'up' }: {
   at: Point; radius: number; height: number; color?: string; face?: 'up' | 'rear' | 'side';
 }) {
   return (
     <mesh position={metres(at)} rotation-x={face === 'rear' ? Math.PI / 2 : 0}
       rotation-z={face === 'side' ? Math.PI / 2 : 0} castShadow receiveShadow>
-      <cylinderGeometry args={[mm(radius), mm(radius), mm(height), 24]} />
+      <cylinderGeometry args={[mm(radius), mm(radius), mm(height), 40]} />
       <meshStandardMaterial color={color} metalness={0.42} roughness={0.56} />
     </mesh>
   );
@@ -76,14 +87,34 @@ function ArmLink({ from, to, color, sheathColor, heavy, index, section, highligh
 
   return <group name={section + '-arm-with-cable-sheath'}
     position={origin} quaternion={rotation} userData={{ dragIndex: index, dragSection: section }}>
-    <Solid size={[width, length - endInset * 2, thickness]} position={[0, length / 2, 0]} color={highlighted ? '#83ad9e' : color} />
+    <Housing radius={4} size={[width, length - endInset * 2, thickness]} position={[0, length / 2, 0]} color={highlighted ? '#83ad9e' : color} />
     <Solid size={[width - 7, length - 51, 3.6]} position={[0, length / 2, thickness / 2 + 1.8]} color={sheathColor} />
     <Solid size={[width - 12, length - 66, 1.4]} position={[0, length / 2, -thickness / 2 - 0.7]}
       color={sheathColor === ink.sheath ? ink.joints : sheathColor} />
     {section === 'upper' && <>
+      <Housing position={[0, length - 13, 0]} size={[width - 6, 24, thickness - 6]} radius={7} color={color} />
       <Round at={[0, length - 31, -thickness / 2 - 1.2]} radius={5.5} height={2} face="rear" color={ink.bolts} />
       <Solid size={[13, 1.6, 2]} position={[0, length - 42, -thickness / 2 - 1.3]} color={ink.accent} />
     </>}
+  </group>;
+}
+
+// Keep the hinge axis horizontal when the display rotates into portrait.
+// The axle, end caps and fasteners use separate faces to avoid depth flicker.
+function TiltHinge({ heavy, color }: { heavy: boolean; color: string }) {
+  const width = heavy ? 52 : 42;
+  const radius = heavy ? 21 : 18;
+  return <group name="monitor-tilt-hinge">
+    <Round at={[0, 0, 0]} radius={radius} height={width} face="side" color={ink.joints} />
+    {[-1, 1].map(side => <group key={side} position-x={mm(side * width / 2)}>
+      <Round at={[side, 0, 0]} radius={radius - 1} height={2} face="side" color={color} />
+      <Round at={[side * 2.25, 0, 0]} radius={radius - 4} height={0.5} face="side" color={ink.sheath} />
+      <Round at={[side * 2.75, 0, 0]} radius={5} height={0.5} face="side" color={ink.bolts} />
+      <mesh position-x={mm(side * 3.05)} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[mm(2.4), mm(2.4), mm(0.2), 6]} />
+        <meshStandardMaterial color={ink.sheath} />
+      </mesh>
+    </group>)}
   </group>;
 }
 
@@ -116,19 +147,25 @@ function Vesa({ screen, heavy, color }: { screen: Monitor; heavy: boolean; color
   const pattern = typeof screen.vesa === 'number' ? screen.vesa : null;
   return (
     <group name="vesa-quick-release-plate">
-      <Solid size={[heavy ? 58 : 48, 52, 23]} position={[0, 0, -10]} color={color} />
-      <Round at={[0, -1, -14]} radius={heavy ? 26 : 19} height={heavy ? 58 : 48} face="side" />
-      <Solid size={[heavy ? 38 : 32, 37, headOffset - 4]} position={[0, 0, 8]} color={color} />
+      <Housing size={[heavy ? 42 : 35, 42, 20]} position={[0, 0, 14]} radius={5} color={color} />
       {screen.laptop ? <>
         <Solid size={[laptopPreview.adapterWidth, laptopPreview.adapterHeight, 9]} position={[0, 0, headOffset - 2]} color="#34393a" />
         <Solid size={[24, 6, 8]} position={[0, -35, headOffset - 6]} color={ink.joints} />
         {[-19, 19].map((y) => <Round key={y} at={[0, y, headOffset - 6.5]} radius={3.8} height={2.1}
           face="rear" color={ink.bolts} />)}
       </> : <>
-        <mesh position-z={mm(headOffset - 5)} castShadow receiveShadow>
+        <mesh position-z={mm(plateBack)} castShadow receiveShadow>
           <extrudeGeometry args={[shape, { depth: mm(4), bevelEnabled: false }]} />
           <meshStandardMaterial color={color} metalness={0.46} roughness={0.55} />
         </mesh>
+        {heavy && <group name="heavy-duty-vesa-handle">
+          {[-1, 1].map(side => <group key={side}>
+            <Housing size={[10, 228, 11]} position={[side * 56, 0, plateBack - 5.5]} radius={2} color={ink.shell} />
+            <Housing size={[122, 14, 11]} position={[0, side * 112, plateBack - 5.5]} radius={3} color={ink.shell} />
+            {[-32, 32].map(y => <Round key={y} at={[side * 56, y, plateBack - 11.5]} radius={3.2}
+              height={1.5} face="rear" color={ink.bolts} />)}
+          </group>)}
+        </group>}
         <Solid size={[28, 8, 9]} position={[0, 58, headOffset - 6]} color={ink.joints} />
       </>}
       {!screen.laptop && pattern !== null && [-1, 1].flatMap((side) => [-1, 1].map((top) =>
@@ -206,7 +243,7 @@ function Display({ screen, index, highlighted, fineAdjustments }: {
 
   return (
     <group name="generic-monitor-housing"
-      userData={{ dragIndex: index, dragSection: 'screen', rotationCorner: [mm(width / 2 - 70), mm(height / 2 - 70)] }}
+      userData={{ dragIndex: index, dragSection: 'screen', rotationCorner: fineAdjustments ? [mm(width / 2 - 70), mm(height / 2 - 70)] : undefined }}
       position={metres([-screen.offsetX, -screen.offsetY,
       headOffset - curveDepth(screen.offsetX, screen.radius)])}>
       <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color={highlighted ? "#3288ff" : "#25272b"} roughness={0.72} /></mesh>
@@ -242,7 +279,7 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
       const color = white ? '#ddddda' : ink.shell;
       const sheathColor = white ? color : ink.sheath;
       const clampColor = hoveredClamp === rig.key ? '#83ad9e' : color;
-      const highlighted = hover?.index === index && (hover.section === 'screen' || monitorDragMode === 'slide' && hover.section === 'clamp');
+      const highlighted = hover?.index === index && (hover.section === 'screen' || monitorDragMode === 'position' && hover.section === 'clamp');
       return <group key={index} name={'screen-arm-' + (index + 1)}>
         {index === rig.key && <Clamp rig={rig} color={clampColor} />}
         {mount === 'vertical' && <Solid size={[49, 36, 31]} position={pivot} color={color} />}
@@ -256,12 +293,15 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
         <Round at={[elbow[0], elbow[1] + 17, elbow[2]]} radius={7} height={4} color={ink.bolts} />
         <ArmLink from={elbow} to={vesa} color={color} sheathColor={sheathColor} heavy={heavy} index={index} section="upper"
           highlighted={hover?.index === index && hover.section === 'upper'} />
+        <group position={metres(vesa)} rotation-y={headRotation(screen.pose)[1]}>
+          <TiltHinge heavy={heavy} color={color} />
+        </group>
         <group position={metres(vesa)} rotation={headRotation(screen.pose)}>
           <Vesa screen={screen} heavy={heavy} color={color} />
           {index === litIndex && <ErgoArchScene screen={screen} on={!setup.ergoArchOff}
             heightOffset={setup.ergoArchHeight ?? 0} index={index} highlighted={hover?.section === 'light-height'} />}
           {screen.laptop ? <LaptopScene index={index} showComputer={!hideDisplays} highlighted={highlighted} />
-            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine'} highlighted={highlighted} />}
+            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine' && index !== litIndex} highlighted={highlighted} />}
         </group>
       </group>;
     })}

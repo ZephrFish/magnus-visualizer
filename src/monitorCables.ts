@@ -5,7 +5,8 @@ import { anchorPosition } from './cableKit';
 import { headRotation, linkDimensions } from './contact';
 import { deskGeometry, preview, trayGeometry } from './geometry';
 import { clampGeometry, curveDepth, headOffset, screenRig, screenSize, type MonitorLayout } from './monitors';
-import { powerStripGeometry, powerStripSpec } from './powerStrip';
+import { trayLead } from './trayLead';
+import { powerStripGeometry } from './powerStrip';
 import { riserGeometry, type Riser } from './riser';
 import type { Point } from './setup';
 
@@ -34,7 +35,7 @@ function armGuide(from: Point, to: Point, offset: number) {
 }
 
 export function monitorCableRoute(layout: MonitorLayout, index: number, deskId: DeskId, riser?: Riser,
-  strip?: ReturnType<typeof powerStripGeometry>, useAnchor = false) {
+  strip = powerStripGeometry(deskId), useAnchor = false) {
   const screen = layout.screens[index];
   if (!screen || screen.laptop) return undefined;
   const rig = screenRig(layout, index, deskId, riser);
@@ -67,20 +68,30 @@ export function monitorCableRoute(layout: MonitorLayout, index: number, deskId: 
   let entryX = bounded(rig.clampX + side * (plateWidth / 2 + 16) + lane, -limit, limit);
   const guides: Vector3[] = [];
 
-  if (layout.mountSurface === 'riser' && riser) {
+  let anchor: Point | undefined;
+  let anchorRotation = 0;
+  const rearEntry = layout.mountSurface === 'riser' && riser;
+  if (rearEntry) {
     const shelf = riserGeometry(deskId, riser.x);
     const [left, right] = shelf.clamps;
-    const inside = left.column.size[0] / 2 + cableRadius + 10;
-    entryX = bounded(entryX, left.center + inside, right.center - inside);
+    const inside = left.column.size[0] / 2 + 24;
+    entryX = bounded(entryX + side * 10, left.center + inside, right.center - inside);
     const rear = shelf.platform[3][0];
-    const returnY = shelf.underside - cableRadius - 0.5;
-    // Turn behind the shelf, then cross above the lid's sweep before dropping.
+    const bevel = shelf.platform[0][0] - rear;
+    // The riser guide (p. 5) and M-RISER-BLACK_04 show an anchor seated
+    // against the angled rear face. The cord turns forward into the lid gap.
+    anchorRotation = -Math.PI / 2 - Math.atan2(bevel, shelf.top - shelf.underside);
+    const midY = (shelf.top + shelf.underside) / 2;
+    const midZ = rear + bevel / 2;
+    if (useAnchor) anchor = [entryX, midY, midZ];
+    const alongEdge = (distance: number) => new Vector3(entryX,
+      midY + 6 * Math.cos(anchorRotation) - distance * Math.sin(anchorRotation),
+      midZ + 6 * Math.sin(anchorRotation) + distance * Math.cos(anchorRotation));
     guides.push(new Vector3(entryX, shelf.top + 19, rig.edge + 19),
-      new Vector3(entryX, shelf.top + 9, rear + 17),
-      new Vector3(entryX, shelf.top + 9, rear - 15),
-      new Vector3(entryX, returnY, rear - 15),
-      new Vector3(entryX, returnY, slotZ + 28),
-      new Vector3(entryX, 32, slotZ + (useAnchor ? 70 : 28)));
+      new Vector3(entryX, shelf.top + 13, rear + 20),
+      alongEdge(29), alongEdge(14), alongEdge(0), alongEdge(-14), alongEdge(-26),
+      new Vector3(entryX, 72, rear + 36), new Vector3(entryX, 52, slotZ - 20),
+      new Vector3(entryX, 25, slotZ));
   } else if (rig.mount === 'vertical') {
     const postX = rig.clampX + lane;
     guides.push(new Vector3(postX, rig.pivot[1] - 37, rig.edge + 7),
@@ -88,37 +99,22 @@ export function monitorCableRoute(layout: MonitorLayout, index: number, deskId: 
   } else {
     guides.push(new Vector3(entryX, 32, useAnchor ? slotZ + 70 : rig.edge + 35));
   }
-  const anchor = useAnchor ? anchorPosition(deskId, entryX) : undefined;
-  if (anchor) {
+  if (useAnchor && !rearEntry) {
+    anchor = anchorPosition(deskId, entryX);
     guides.push(new Vector3(entryX, 6, anchor[2] + 30), new Vector3(entryX, 6, anchor[2] + 14),
       new Vector3(entryX, 6, anchor[2]), new Vector3(entryX, 6, anchor[2] - 14),
       new Vector3(entryX, 6, slotZ + 6));
   }
-  const aboveSlot = new Vector3(entryX, anchor ? 6 : 18, slotZ);
+  if (!rearEntry) guides.push(new Vector3(entryX, anchor ? 6 : 18, slotZ));
   const belowSlot = new Vector3(entryX, -43, slotZ);
-  const trayLead = new Vector3(entryX, tray.floor + 25, tray.back + 44);
-  const stored = new Vector3(entryX, tray.floor + cableRadius, tray.back + 48);
-  const coilDirection = Math.sign(-entryX) || 1;
   const socketIndex = layout.screens.slice(0, index).filter((item) => !item.laptop).length;
-  const stripSocket = strip?.sockets[socketIndex];
-  const trayPoints = stripSocket ? [
-    belowSlot,
-    new Vector3(entryX, stripSocket[1] + 19, slotZ),
-    new Vector3(entryX, stripSocket[1] + 19, stripSocket[2] + powerStripSpec.depth / 2 + 13 + socketIndex * 7),
-    new Vector3(stripSocket[0], stripSocket[1] + 19, stripSocket[2] + powerStripSpec.depth / 2 + 13 + socketIndex * 7),
-    new Vector3(stripSocket[0], stripSocket[1] + 19, stripSocket[2]),
-    new Vector3(stripSocket[0], stripSocket[1] + 11, stripSocket[2]),
-  ] : [belowSlot,
-    new Vector3(entryX, tray.floor + 25, slotZ), trayLead, stored,
-    new Vector3(entryX + coilDirection * 31, tray.floor + cableRadius, tray.back + 52),
-    new Vector3(entryX + coilDirection * 56, tray.floor + cableRadius, tray.back + 76),
-    new Vector3(entryX + coilDirection * 84, tray.floor + cableRadius, tray.back + 77),
-  ];
+  const stripSocket = strip.sockets[socketIndex];
+  const trayPoints = trayLead(deskId, belowSlot, stripSocket, socketIndex);
 
   return {
-    socket, plug, rotation, stripSocket, anchor, entry: { x: entryX, z: slotZ }, trayPoints,
+    socket, plug, rotation, socketIndex, stripSocket, anchor, anchorRotation, entry: { x: entryX, z: belowSlot.z }, trayPoints,
     points: [plug, fromPort(0, -4, -22), headLoop, upperNearHead, upperNearElbow, elbowLoop,
-      lowerNearElbow, lowerNearBase, ...guides, aboveSlot, ...trayPoints],
+      lowerNearElbow, lowerNearBase, ...guides, ...trayPoints],
   };
 }
 

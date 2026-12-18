@@ -1,6 +1,12 @@
 import type { DeskId } from './catalog';
 import { deskGeometry, integratedOutletFace, preview, trayGeometry } from './geometry';
-import type { Point } from './setup';
+import { magrgbGeometry } from './magrgb';
+import type { Point, Setup } from './setup';
+
+export function hasCables(setup: Setup) {
+  return !!setup.pcMount || setup.monitors.screens.some(screen => !screen.laptop) || !!setup.speakerStands ||
+    !!setup.boomArm || !!setup.ethernet || !!(setup.magrgb && magrgbGeometry(setup.deskId));
+}
 
 export const powerStripSpec = {
   name: 'Power Strip Surge Protector',
@@ -16,6 +22,13 @@ export const powerStripSpec = {
   deskGuide: 'https://assets.secretlab.co/assets/secretlab-magnus-pro-assembly-guide-and-user-manual-2mbp-v2-en.pdf#page=12',
 };
 
+// Monitor plugs fill from the left, then the PC. Speakers use the far end.
+export function rgbOutlet(setup: Setup) {
+  const occupied = setup.monitors.screens.filter(screen => !screen.laptop).length + Number(!!setup.pcMount);
+  const index = Math.max(4, occupied);
+  return index < powerStripSpec.acCount - Number(!!setup.speakerStands) ? index : undefined;
+}
+
 export function powerStripGeometry(deskId: DeskId) {
   const { legCenterX } = deskGeometry(deskId, 0);
   const tray = trayGeometry(deskId);
@@ -29,5 +42,6 @@ export function powerStripGeometry(deskId: DeskId) {
   const strainRelief: Point = [left - 10, tray.floor + 14, z];
   const feed: Point[] = [strainRelief, [left - 34, strainRelief[1], z], [outlet[0], tray.floor + 17, z + 16],
     [outlet[0], tray.floor + 30, plug[2] - 23], [outlet[0], plug[1], plug[2] - 23], plug];
-  return { left, z, top, floor: tray.floor, sockets, outlet, plug, strainRelief, feed };
+  const usbC: Point = [left + powerStripSpec.length - 28, top, z + 12.5];
+  return { left, z, top, usbC, floor: tray.floor, sockets, outlet, plug, strainRelief, feed };
 }

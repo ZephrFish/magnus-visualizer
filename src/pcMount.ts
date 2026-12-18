@@ -1,4 +1,4 @@
-import type { DeskId } from './catalog';
+import type { DeskId, Finish } from './catalog';
 import { deskGeometry, preview } from './geometry';
 import type { Point } from './setup';
 
@@ -14,9 +14,48 @@ export const pcMountSpec = {
   testedCases: 'https://assets.secretlab.co/assets/pc-mount-compatible-case-en.pdf#page=1',
 } as const;
 
+export const evo = {
+  name: 'Lian Li O11 Dynamic EVO',
+  dimensions: { width: 285, height: 459, depth: 465 },
+  source: 'https://lian-li.com/product/o11-dynamic-evo/',
+  // Estimated offsets from chassis centre in the standard orientation.
+  feet: 22, gpuX: -42, gpuY: -48, psuX: 94, psuY: -152,
+} as const;
+
+// External dimensions are manufacturer specifications in mm. Feet and port
+// offsets describe the example builds, not measured hardware.
+export const pcCases = {
+  'o11d-evo': evo,
+  north: {
+    name: 'Fractal Design North TG',
+    dimensions: { width: 215, height: 469, depth: 447 },
+    source: 'https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf#page=6',
+    feet: 19, gpuX: -10, gpuY: -24, psuX: 45, psuY: -171,
+  },
+  'h5-flow': {
+    name: 'NZXT H5 Flow (2024)',
+    dimensions: { width: 225, height: 465, depth: 430 },
+    source: 'https://support.nzxt.com/hc/en-us/articles/40225168535451-H5-Flow-2024-Specs',
+    feet: 20, gpuX: -9, gpuY: -20, psuX: 43, psuY: -169,
+  },
+  '4000d-airflow': {
+    name: 'Corsair 4000D Airflow',
+    dimensions: { width: 230, height: 466, depth: 453 },
+    source: 'https://assets.corsair.com/image/upload/corsairmedia/sys_master/productcontent/CN_4000D_4000D_Airflow_QSG_AB.pdf#page=8',
+    feet: 22, gpuX: -11, gpuY: -19, psuX: 44, psuY: -168,
+  },
+} as const;
+
+export type CaseModel = keyof typeof pcCases;
+export function isCaseModel(value: unknown): value is CaseModel {
+  return typeof value === 'string' && Object.hasOwn(pcCases, value);
+}
+
 export interface PcMount {
+  model?: CaseModel;
   id: typeof pcMountSpec.id;
   leg: 'left' | 'right';
+  caseFinish?: Finish;
   width: number;
   height: number;
   depth: number;
@@ -27,14 +66,24 @@ export const defaultPcMount: PcMount = { id: pcMountSpec.id, leg: 'right', width
 export const casePreviewDepth = { min: 100, max: 1000 } as const;
 
 export function parsePcMount(value: Record<string, unknown>): PcMount {
-  const { id, leg, width, height, depth } = value;
+  const { id, leg, width, height, depth, caseFinish, model } = value;
+  if (model !== undefined) {
+    if (!isCaseModel(model)) throw new Error('Invalid PC case model.');
+    const dims = pcCases[model].dimensions;
+    if (width !== dims.width || height !== dims.height || depth !== dims.depth) {
+      throw new Error('Invalid PC case model dimensions.');
+    }
+  }
   const inRange = (n: unknown, { min, max }: { min: number; max: number }): n is number =>
     typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
+  if (caseFinish !== undefined && caseFinish !== 'black' && caseFinish !== 'white') {
+    throw new Error('This setup contains an invalid PC case finish.');
+  }
   if (id !== pcMountSpec.id || (leg !== 'left' && leg !== 'right') || !inRange(width, pcMountSpec.width) ||
     !inRange(height, pcMountSpec.height) || !inRange(depth, casePreviewDepth)) {
     throw new Error('This setup contains invalid PC mount settings.');
   }
-  return { id, leg, width, height, depth };
+  return { id, leg, width, height, depth, ...(model && { model }), ...(caseFinish && { caseFinish }) };
 }
 
 interface Part {
@@ -57,7 +106,9 @@ export function pcMountGeometry(deskId: DeskId, mount: PcMount) {
   // The modeled tray bottom reaches 134 mm below the desk. Leave room for the
   // case and width clamp below it until the underside mounting datum is measured.
   const caseTop = -154;
-  const caseBottom = caseTop - mount.height;
+  // The centre support contacts the chassis between the front and rear feet.
+  const lowest = caseTop - mount.height;
+  const caseBottom = lowest + (mount.model ? pcCases[mount.model].feet : 0);
   const clamp = caseEdge + mount.width;
   const bracketDepth = pcMountSpec.nominal[1];
   const baseLength = 170;
@@ -89,5 +140,5 @@ export function pcMountGeometry(deskId: DeskId, mount: PcMount) {
   const marks = Array.from({ length: 25 }, (_, i) => part('Adjustment track', [1, 1.9, 8], track - 4.3,
     Math.max(caseTop - 325, caseBottom + 188) + i * 5, 12, '#212627'))
     .filter(({ at }) => at[1] < caseTop - 60);
-  return { parts, fasteners, tower, marks, support, minimumHeight: -support.at[1] + support.size[1] / 2 };
+  return { parts, fasteners, tower, marks, support, minimumHeight: Math.max(-lowest, -support.at[1] + support.size[1] / 2) };
 }

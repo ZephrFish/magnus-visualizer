@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ergoArchGeometry, ergoArchSpec } from '../src/ergoArch';
-import { headOffset, makeLayout, screenSize } from '../src/monitors';
+import { ergoArchGeometry, ergoArchSpec, ergoArchScreenIndex, ergoMount } from '../src/ergoArch';
+import { headOffset, makeLayout, makeLaptopLayout, plateBack, screenSize, screenRig } from '../src/monitors';
 import { defaultSetup, parseSetup } from '../src/setup';
 
 describe('ErgoArch preview', () => {
@@ -44,5 +44,30 @@ describe('ErgoArch preview', () => {
     expect(parseSetup(JSON.parse(JSON.stringify(off)))).toEqual(off);
     expect(parseSetup({ ...off, version: 11 })).toEqual(setup);
     expect(parseSetup({ ...defaultSetup, version: 10 })).toEqual(defaultSetup);
+  });
+});
+
+describe('ErgoArch attachment', () => {
+  it('seats both pads against the rear plate and clears the widest pivot', () => {
+    expect(ergoMount.contactZ).toBe(plateBack);
+    expect(ergoMount.padX * 2 + ergoMount.padWidth).toBe(98);
+    expect(ergoMount.padX - ergoMount.padWidth / 2).toBeGreaterThan(29);
+    expect(ergoMount.bridgeY - 19 / 2).toBeGreaterThan(21);
+  });
+
+  it('skips portrait displays and laptops', () => {
+    const layout = makeLayout('portrait');
+    const rigs = layout.screens.map((_, i) => screenRig(layout, i, defaultSetup.deskId));
+    expect(ergoArchScreenIndex(layout.screens, rigs)).toBe(0);
+    expect(ergoArchScreenIndex([makeLaptopLayout().screens[0], layout.screens[1]], rigs)).toBe(-1);
+  });
+
+  it.each(['single', 'superwide'] as const)('keeps the %s base fixed throughout travel', preset => {
+    const screen = makeLayout(preset).screens[0];
+    for (let offset = -100; offset <= 100; offset += 5) {
+      const { lower, knee } = ergoArchGeometry(screen, offset);
+      expect(lower).toEqual(ergoMount.hinge);
+      expect(knee[2] + 10).toBeLessThan(plateBack - 11 / 2);
+    }
   });
 });

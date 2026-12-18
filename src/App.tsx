@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, Undo2, Upload, X, Cable, Save } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Cable, Save } from 'lucide-react';
 import { sections, categories, sharedSetup, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
 import { Component, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deskIds, evidence, finishes, getDesk, type DeskId, type Finish } from './catalog';
-import { type CameraPose, type Setup, type View } from './setup';
+import { defaultSetup, type CameraPose, type Setup, type View } from './setup';
 import { useStore } from './store';
 import SetupLibrary from './SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
@@ -16,8 +16,8 @@ import { checkChange, contactMessage, contacts, guardCover, guardHanger, guardMo
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
 import { monitorCableSpec } from './monitorCables';
-import { powerStripSpec } from './powerStrip';
-import { ergoArchSpec } from './ergoArch';
+import { hasCables, powerStripSpec, rgbOutlet } from './powerStrip';
+import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
 import { keyboardIds, keyboards, mouseSpec } from './desktopDevices';
@@ -27,7 +27,7 @@ import { riserPlacement, riserSpec } from './riser';
 import { fitOnInstalledRiser, fitRiser } from './riserFit';
 import { ethernetGeometry, ethernetSpec, type EthernetExtender } from './ethernet';
 
-import { casePreviewDepth, defaultPcMount, pcMountGeometry, pcMountSpec, type PcMount } from './pcMount';
+import { pcCases, isCaseModel, casePreviewDepth, defaultPcMount, pcMountGeometry, pcMountSpec, type PcMount } from './pcMount';
 
 import { defaultHanger, hangerEdges, hangerHeadset, hangerSpec, type Hanger } from './hanger';
 import { casterRise, casterSpec, type Casters } from './casters';
@@ -64,7 +64,6 @@ export default function App() {
   const [showJaws, setShowJaws] = useState(false);
   const [browsingLayouts, setBrowsingLayouts] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
-  const [dragSnap, setDragSnap] = useState(true);
   const [snapStatus, setSnapStatus] = useState('');
   const [alignmentReference, setAlignmentReference] = useState(0);
   const [alignmentMoving, setAlignmentMoving] = useState(1);
@@ -123,6 +122,8 @@ export default function App() {
   const { magpad } = active;
   const selectedMat = magpad && magpadDesigns[magpadDesign(active.deskId, active.finish, magpad)];
   const { deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters } = active;
+  const automaticStrip = hasCables(active);
+  const lightCompatible = monitors.screens.some(acceptsErgoArch);
   const hasMonitor = monitors.screens.some((screen) => !screen.laptop);
   const screenIndices = monitors.screens.flatMap((screen, index) => screen.laptop ? [] : [index]);
   const referenceScreen = screenIndices.includes(alignmentReference) ? alignmentReference : screenIndices[0];
@@ -140,7 +141,7 @@ export default function App() {
     { id: 'mat', label: 'MAGPAD', installed: !!magpad, available: true },
     { id: 'pc', label: 'PC mount', installed: !!pcMount, available: true },
     { id: 'hanger', label: 'Headphone hanger', installed: !!hanger, available: true },
-    { id: 'ergo', label: 'ErgoArch', installed: hasMonitor && !!active.ergoArch, available: hasMonitor },
+    { id: 'ergo', label: 'ErgoArch', installed: lightCompatible && !!active.ergoArch, available: lightCompatible },
     { id: 'rgb', label: 'MAGRGB', installed: !!rgbStrip && !!active.magrgb, available: !!rgbStrip },
     { id: 'boom', label: 'Boom arm', installed: !!active.boomArm, available: true },
     { id: 'speakers', label: 'Speaker stands', installed: !!active.speakerStands && speakerFits, available: speakerFits },
@@ -166,7 +167,8 @@ export default function App() {
   [deskId, height, cover, monitors, riser, ethernet, pcMount, hanger, casters, boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions]);
   const status = movementStatus || (existingContact && (
     'Existing overlap between ' + existingContact.first + ' and ' + existingContact.second + '. Move them apart.'
-  ));
+  )) || (rgbStrip && active.magrgb && rgbOutlet(active) === undefined
+    ? 'All six AC sockets are in use. MAGRGB is unplugged.' : undefined);
   const resetCamera = () => setCameraReset((count) => count + 1);
   const reportContact = useCallback((hit?: Contact) => {
     setSnapStatus('');
@@ -389,6 +391,11 @@ export default function App() {
     setSelectedScreen(0);
   }
 
+  function resetSetup() {
+    loadSetup({ ...defaultSetup, deskId: active.deskId, finish: active.finish });
+    open('desk');
+  }
+
   function inspectMounts() {
 
     setIsolate(false);
@@ -427,6 +434,9 @@ export default function App() {
         <h1>MAGNUS <span>Studio</span></h1>
         <button aria-label="My setups" onClick={()=>open(panel==='library'?undefined:'library')}>My Setup <ChevronDown size={16}/></button>
         <div className="grow"/>
+        <button aria-label="Reset setup" title="Clear setup and return to a bare desk" onClick={resetSetup}>
+          <RotateCcw/><span>Reset setup</span>
+        </button>
         <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
         <button aria-label="Redo" disabled={!future.length} onClick={()=>undo(true)}><Redo2/></button>
         <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>Save</span></button>
@@ -493,7 +503,7 @@ export default function App() {
                 choose={choosePreset} />
               {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
           <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
-            selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors} hideDisplays={hideDisplays}
+            selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors}
             mountOptions={<>
           {offersDualMount(monitors.preset) && <label className="monitor-field"><span>Monitor arms</span>
             <select value={monitors.dualMount ?? 'shared'} onChange={(event) =>
@@ -509,34 +519,19 @@ export default function App() {
             <AccessoryFinish value={active.armFinish} onChange={(armFinish) => change({ armFinish })} />
           </label>}
             </>}
-            adjustmentOptions={<>
-              <div className="modes">
-                {!isolate && !hideDisplays && screenIndices.length > 1 && (monitorDragMode === 'position' || monitorDragMode === 'slide') &&
-                  <button type="button" className="button button-small snap-toggle" aria-label="Auto-snap monitors" aria-pressed={dragSnap}
-                    onClick={() => { setDragSnap((enabled) => !enabled); setSnapStatus(''); }}>Auto-snap {dragSnap ? 'on' : 'off'}</button>}
-                {!isolate && !!monitors.screens.length && monitorDragMode !== 'fine' &&
-                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'slide'}
-                    onClick={() => setMonitorDragMode((mode) => mode === 'slide' ? 'position' : 'slide')}>Slide mount</button>}
-                {!isolate && !hideDisplays && !!monitors.screens.length && monitorDragMode !== 'fine' &&
-                  <button type="button" className="button button-small" aria-pressed={monitorDragMode === 'aim'}
-                    onClick={() => setMonitorDragMode((mode) => mode === 'aim' ? 'position' : 'aim')}>Aim displays</button>}
-                {monitorDragMode === 'fine' && <button type="button" className="button button-small button-primary"
-                  onClick={() => setMonitorDragMode('position')}>Done adjusting</button>}
-              </div>
-                {!isolate && !!monitors.screens.length && monitorDragMode === 'position' && !hideDisplays && <span className="viewer-hint">{screenIndices.length > 1 && dragSnap ? 'Drag a screen near alignment to snap to another.' :
-                  <>Drag a {hasLaptop ? 'device' : 'screen'} to position it or a clamp to slide it.</>}</span>}
-                {monitorDragMode === 'slide' && <span className="viewer-hint">Drag an arm or clamp to slide the mount.{!hideDisplays && ' Drag a screen to position it.'}</span>}
-                {monitorDragMode === 'aim' && !hideDisplays &&
-                  <span className="viewer-hint">Drag sideways to swivel the display.</span>}
-                {monitorDragMode === 'fine' && <span className="viewer-hint">Fine adjustments</span>}
-            </>}
-            onToggleDisplays={() => setHideDisplays((value) => !value)} onInspect={inspectMounts}
+            onInspect={inspectMounts}
             onFineAdjustments={() => {
-
               if (isolate) showIsolation();
               setMonitorDragMode('fine');
               previewRef.current?.scrollIntoView({ block: 'nearest' });
             }} />
+              {!isolate && monitorDragMode === 'fine' ? <div className="monitor-tools">
+                <span className="viewer-hint">Drag a joint to adjust it or a screen to swivel it.</span>
+                <button type="button" className="button button-primary" onClick={() => setMonitorDragMode('position')}>Done adjusting</button>
+              </div> : !isolate && !hideDisplays && <p className="viewer-hint">
+                Drag a {hasLaptop ? 'device' : 'screen'} to move it or an arm to slide the mount.
+                {screenIndices.length > 1 && ' Screens snap into alignment.'}
+              </p>}
               {screenIndices.length > 1 && <details className="monitor-alignment">
                 <summary>Align monitors</summary>
                 <div className="monitor-fields">
@@ -573,15 +568,16 @@ export default function App() {
               </div>}
             </div>
             <div className="control-group accessory-control configuration-panel" {...sectionProps('peripherals')}>
-              <label className="monitor-field stacked-field"><span>Keyboard</span>
-                <select value={active.keyboard ?? ''} onChange={(event) =>
-                  change({ keyboard: keyboardIds.find((id) => id === event.target.value) })}>
-                  <option value="">No keyboard</option>
+              <label className="monitor-field stacked-field"><span>Keyboard & mouse</span>
+                <select value={active.keyboard ?? ''} onChange={(event) => {
+                  const keyboard = keyboardIds.find((id) => id === event.target.value);
+                  change({ keyboard, mouse: keyboard ? true : undefined });
+                }}>
+                  <option value="">None</option>
                   {keyboardIds.map((id) => <option key={id} value={id}>{keyboards[id].name}</option>)}
                 </select>
               </label>
-              <label><input type="checkbox" checked={!!active.mouse} onChange={(event) =>
-                change({ mouse: event.target.checked ? true : undefined })} /> {mouseSpec.name}</label>
+              <p className="secondary">Each keyboard includes the {mouseSpec.name}. Drag either device to move both.</p>
             </div>
 
             {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
@@ -623,6 +619,20 @@ export default function App() {
                 <label><input type="checkbox" checked={!!pcMount}
                   onChange={(event) => changePcMount(event.target.checked ? defaultPcMount : undefined)} /> {pcMountSpec.name}</label>
                 {pcMount && <div className="accessory-detail-options">
+                  <label className="monitor-field"><span>Case model</span>
+                    <select value={pcMount.model ?? 'custom'} onChange={event => changePcMount(
+                      isCaseModel(event.target.value)
+                        ? { ...pcMount, model: event.target.value, ...pcCases[event.target.value].dimensions }
+                        : { ...pcMount, model: undefined }
+                    )}>
+                      <option value="custom">Custom dimensions</option>
+                      {Object.entries(pcCases).map(([id, spec]) => <option key={id} value={id}>{spec.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="monitor-field"><span>PC case color</span>
+                    <AccessoryFinish value={pcMount.caseFinish}
+                      onChange={(caseFinish) => change({ pcMount: { ...pcMount, caseFinish } })} />
+                  </label>
                   <label className="monitor-field"><span>PC mounting leg</span>
                     <select value={pcMount.leg} onChange={(event) => changePcMount({
                       ...pcMount, leg: event.target.value === 'left' ? 'left' : 'right',
@@ -631,7 +641,10 @@ export default function App() {
                       <option value="left">Left leg</option>
                     </select>
                   </label>
-                  {([
+                  {pcMount.model ? <div className="secondary">
+                    <a href={pcCases[pcMount.model].source} target="_blank" rel="noreferrer">{pcMount.width} W × {pcMount.height} H × {pcMount.depth} D mm</a>
+                    <p>Example build. Interior, ports and support contact are estimated. Mount fit unverified. Check pad placement and the 25 kg limit.</p>
+                  </div> : ([
                     ['width', 'Case width (mm)', pcMountSpec.width],
                     ['height', 'Case height (mm)', pcMountSpec.height],
                     ['depth', 'Case depth (mm)', casePreviewDepth],
@@ -650,6 +663,8 @@ export default function App() {
                     </label>)}
                   <button type="button" className="button button-small"
                     onClick={() => { setIsolate(false); showView('front'); }}>Show front view</button>
+                  <button type="button" className="button button-small"
+                    onClick={() => { setIsolate(false); showView('rear'); }}>View rear cables</button>
                 </div>}
               </div>
               <div {...accessoryPanel('hanger')}>
@@ -727,14 +742,14 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('ergo')}>
-                {!hasMonitor && <p className="secondary">Add a monitor to use the ErgoArch.</p>}
-                {hasMonitor && <label><input type="checkbox" checked={!!active.ergoArch}
+                {!lightCompatible && <p className="secondary">Use a landscape monitor to attach the ErgoArch.</p>}
+                {lightCompatible && <label><input type="checkbox" checked={!!active.ergoArch}
                   onChange={(event) => change({ ergoArch: event.target.checked ? true : undefined, ergoArchOff: undefined, ergoArchHeight: undefined })} /> {ergoArchSpec.name}</label>}
-                {hasMonitor && active.ergoArch && <label className="accessory-settings">
+                {lightCompatible && active.ergoArch && <label className="accessory-settings">
                   <input type="checkbox" checked={!active.ergoArchOff}
                     onChange={(event) => change({ ergoArchOff: event.target.checked ? undefined : true })} /> Task light on
                 </label>}
-                {hasMonitor && active.ergoArch && <small className="secondary">Drag the light bar or its arm up or down to adjust the height.</small>}
+                {lightCompatible && active.ergoArch && <small className="secondary">Drag the bar or arm to adjust height. Remove the light before rotating the display.</small>}
               </div>
               <div {...accessoryPanel('rgb')}>
                 <label><input type="checkbox" checked={!!rgbStrip && !!active.magrgb} disabled={!rgbStrip}
@@ -748,10 +763,12 @@ export default function App() {
                 </label>}
               </div>
             <div className="control-group accessory-control configuration-panel" {...sectionProps('cables')}>
-              <label><input type="checkbox" checked={!!active.powerStrip} onChange={(event) => {
+              {automaticStrip ? <small className="secondary">Power strip included with cables</small> : <label><input type="checkbox" checked={!!active.powerStrip} onChange={(event) => {
                 const checked = event.target.checked;
                 change({ powerStrip: checked ? true : undefined });
-              }} /> {powerStripSpec.name}</label>
+              }} /> {powerStripSpec.name}</label>}
+              {pcMount && <p className="secondary">PC power runs to the strip.{hasMonitor && ' Each monitor connects to the graphics card through its arm guides.'} The rear tray exit and PC ports are estimated.</p>}
+              {monitors.mountSurface === 'riser' && <small className="secondary">Cables curve from the riser’s rear edge into the tray slot. Magnetic anchors attach to the riser.</small>}
               {hasMonitor && <label><input type="checkbox" checked={!!active.cableKit}
                 onChange={(event) => change({ cableKit: event.target.checked ? 'auto' : undefined })} /> {cableKitSpec.name}</label>}
               {hasMonitor && active.cableKit && <label className="monitor-field stacked-field">
@@ -759,8 +776,8 @@ export default function App() {
                 <AccessoryFinish value={active.cableKit === 'auto' ? undefined : active.cableKit}
                   onChange={(finish) => change({ cableKit: finish ?? 'auto' })} />
               </label>}
-              {(active.powerStrip || hasMonitor || active.speakerStands || active.boomArm) && <button type="button" className="button button-small"
-                onClick={() => { setIsolate(false); showView('tray'); }}>Inspect tray</button>}
+              {(active.powerStrip || automaticStrip) && <button type="button" className="button button-small"
+                onClick={() => { setIsolate(!!riser || monitors.screens.length > 0); showView('tray'); }}>Inspect tray</button>}
             </div>
 
             <div {...sectionProps('view')}>
@@ -779,12 +796,12 @@ export default function App() {
                   <li>Drag the tray lid to open or close it.</li>
                   {riser && !isolate && <li>Drag the riser along the rear edge.</li>}
                   {hanger && !isolate && <li>Drag the headphone hanger along an edge or around a front corner to switch rails.</li>}
-                  {!isolate && (active.keyboard || active.mouse) && <li>Drag the keyboard or mouse to move them together across the desktop.</li>}
+                  {!isolate && active.keyboard && <li>Drag the keyboard or mouse to move them together across the desktop.</li>}
                   {!isolate && !!monitors.screens.length && (monitorDragMode === 'fine'
                     ? <li>Drag a clamp to slide it, an arm link to adjust its joint, or a screen to aim it. Drag a green corner to rotate the screen.</li>
-                    : <li>Drag a clamp along the rear edge to move its whole mount. Use Slide mount to grab the arm.</li>)}
+                    : <li>Drag an arm or clamp to slide the mount. Hold Shift before dragging a screen to skip snapping.</li>)}
                   {!isolate && !!monitors.screens.length && !hideDisplays &&
-                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, select Aim displays first.</li>}
+                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, open Mount & device and select Fine adjustments.</li>}
                   <li>Drag the background to orbit. Scroll or pinch to zoom. Right-drag or use two fingers to pan.</li>
                 </ul>
               </details>
@@ -825,9 +842,9 @@ export default function App() {
           </details>}
           {hasMonitor && <details>
             <summary>Monitor cable routing and sources</summary>
-            <p className="secondary">The preview traces one {monitorCableSpec.diameter} mm power cable per monitor through its arm guides {active.powerStrip ? 'to an AC socket on the strip' : 'to a loose end in the tray'}. Generic connector locations, bends, and slack are estimated. <a href={monitorCableSpec.armGuide} target="_blank" rel="noreferrer">Arm routing guide</a> · <a href={monitorCableSpec.verticalGuide} target="_blank" rel="noreferrer">Vertical Stand guide</a> · <a href={monitorCableSpec.deskGuide} target="_blank" rel="noreferrer">Desk routing guide</a></p>
+            <p className="secondary">The preview traces one {monitorCableSpec.diameter} mm power cable per monitor through its arm guides to an AC socket on the strip. With a PC mounted, separate display leads run through both arm guides to the graphics card. Secretlab recommends at least 1.8 m for a mounted PC, 2 m with a riser and 2.3 m for upper-row displays. Connector positions, the drop over the rear tray lip, bends and slack are estimated. <a href={monitorCableSpec.armGuide} target="_blank" rel="noreferrer">Arm routing guide</a> · <a href={monitorCableSpec.verticalGuide} target="_blank" rel="noreferrer">Vertical Stand guide</a> · <a href={monitorCableSpec.deskGuide} target="_blank" rel="noreferrer">Desk routing guide</a></p>
           </details>}
-          {(active.keyboard || active.mouse) && <details>
+          {active.keyboard && <details>
             <summary>Keyboard and mouse dimensions</summary>
             {active.keyboard && <p className="secondary">{keyboards[active.keyboard].name}, {keyboards[active.keyboard].width} × {keyboards[active.keyboard].depth} mm.
               Keycap profiles and case details are estimated from product references. <a href={keyboards[active.keyboard].source} target="_blank" rel="noreferrer">Keychron specifications</a></p>}
@@ -844,15 +861,15 @@ export default function App() {
             <p className="secondary">Installed strip {rgbStrip.length} × {magrgbSpec.height} × {magrgbSpec.depth} mm.
               The mounting offset is estimated. <a href={magrgbSpec.manual} target="_blank" rel="noreferrer">Installation guide</a></p>
           </details>}
-          {hasMonitor && active.ergoArch && <details>
+          {lightCompatible && active.ergoArch && <details>
             <summary>ErgoArch dimensions and sources</summary>
             <dl>
               <div><dt>Published task light length × diameter</dt><dd>{ergoArchSpec.length} × {ergoArchSpec.diameter} mm</dd></div>
               <div><dt>Published magnetic base width × height</dt><dd>{ergoArchSpec.baseWidth} × {ergoArchSpec.baseHeight} mm</dd></div>
             </dl>
-            <p className="secondary">The preview mounts one light to a monitor arm’s VESA plate. Joint geometry, the arm’s preview travel, and the task light’s beam are estimated. <a href={ergoArchSpec.manual} target="_blank" rel="noreferrer">Assembly guide</a></p>
+            <p className="secondary">Two magnetic pads grip the rear of the plate around the pivot. On Heavy Duty arms the connector fits through the handle. Pad shapes, handle dimensions, hinge positions, travel and beam are estimated. <a href={ergoArchSpec.manual} target="_blank" rel="noreferrer">Assembly guide</a></p>
           </details>}
-          {active.powerStrip && <details>
+          {(automaticStrip || active.powerStrip) && <details>
             <summary>Power strip dimensions and sources</summary>
             <dl>
               <div><dt>Published ports</dt><dd>{powerStripSpec.acCount} AC, {powerStripSpec.usbACount} USB-A, {powerStripSpec.usbCCount} USB-C</dd></div>
@@ -933,7 +950,7 @@ export default function App() {
                         setBrowsingLayouts(false);
                         if (index !== undefined) setSelectedScreen(index);
                       }
-                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode} dragSnap={dragSnap}
+                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode}
                     showJaws={visibleView === 'mount' && showJaws}
                     cameraReset={cameraReset} onCameraChange={saveCamera} onAdjustment={saveAdjustment}
                     renderedLidAngle={renderedLidAngle} setupLoad={setupLoad}
@@ -949,7 +966,7 @@ export default function App() {
               </div>}
             </div>
               <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
-                snapStatus && dragSnap && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
+                snapStatus && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
           </section>
       </main>
     </>

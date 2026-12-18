@@ -16,10 +16,10 @@ function Piece({ size, at, color }: { size: Point; at: Point; color: string }) {
   </mesh>;
 }
 
-export function CableAnchor({ at, finish }: { at: Point; finish: Finish }) {
+export function CableAnchor({ at, finish, rotation = 0 }: { at: Point; finish: Finish; rotation?: number }) {
   const { width, height, depth } = cableKitSpec.anchor;
   const color = housing(finish);
-  return <group position={metres(at)} name="magnetic-cable-anchor">
+  return <group position={metres(at)} rotation-x={rotation} name="magnetic-cable-anchor">
     <Piece at={[0, 1.2, 0]} size={[width, 2.4, depth]} color={color} />
     {[-1, 1].map((side) => <Piece key={side} at={[side * 8.1, height / 2, 0]}
       size={[9.5, height - 4, depth]} color={color} />)}

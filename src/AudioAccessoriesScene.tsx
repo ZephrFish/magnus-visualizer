@@ -1,4 +1,4 @@
-import { CableTube } from './CableTube';
+import { CableTube, CablePlug } from './CableTube';
 import { speakerCableRoutes, speakerStrap } from './speakerCables';
 import { EdifierMr3Scene } from './EdifierMr3Scene';
 import { Quaternion, Vector3 } from 'three';
@@ -127,12 +127,10 @@ export function SpeakerCableScene({ setup, trayOnly }: { setup: Setup; trayOnly:
   if (!routes) return null;
   const { left, right, power, socket } = routes;
   const trayPoints = (path: Vector3[]) => trayOnly ? path.slice(8) : path;
-  const end = power[power.length - 1].toArray();
   return <group name="edifier-mr3-wiring">
     <CableTube path={[...trayPoints(left), ...[...trayPoints(right)].reverse()]} radius={1.8} color="#252525" />
     <CableTube path={trayPoints(power)} radius={2.3} color="#242426" />
-    {socket ? <Part at={[socket[0], socket[1] + 5.5, socket[2]]} size={[20, 11, 23]} color={dark} /> :
-      <Part at={end} size={[15, 8, 12]} color={dark} />}
+    <CablePlug socket={socket} />
   </group>;
 }
 

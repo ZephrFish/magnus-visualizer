@@ -34,14 +34,24 @@ describe('Desktop device previews', () => {
     expect(parseSetup({ ...moved, version: 15 })).toEqual(setup);
   });
 
+  it.each(keyboardIds)('pairs a saved %s keyboard with the mouse and keeps its position', keyboard => {
+    const saved = { ...defaultSetup, keyboard, deviceOffset: [40, -30] };
+    expect(parseSetup(saved)).toEqual({ ...saved, mouse: true });
+  });
+
+  it('pairs a legacy mouse with the 75% keyboard and leaves empty setups empty', () => {
+    expect(parseSetup({ ...defaultSetup, mouse: true })).toEqual({ ...defaultSetup, keyboard: 'q1', mouse: true });
+    expect(parseSetup(defaultSetup)).toEqual(defaultSetup);
+  });
+
   it('keeps the shared footprint on the desktop and reserves space at the rear for riser columns', () => {
     const id = 'magnus-pro-compact';
     const z = desktopDevicePlacement(id, 'q6').z;
-    const [right, front] = clampDeviceOffset(id, 'q6', true, [2000, 2000]);
-    const [left, back] = clampDeviceOffset(id, 'q6', true, [-2000, -2000]);
+    const [right, front] = clampDeviceOffset(id, 'q6', [2000, 2000]);
+    const [left, back] = clampDeviceOffset(id, 'q6', [-2000, -2000]);
     expect(right + desktopDevicePlacement(id, 'q6').mouseX + mouseSpec.width / 2).toBeLessThan(600);
     expect(left - keyboards.q6.width / 2).toBe(-592);
     expect(z + front + keyboards.q6.depth / 2).toBeLessThan(350);
-    expect(clampDeviceOffset(id, 'q6', true, [0, -2000], { id: 'magnus-desk-riser', x: 0 })[1]).toBeGreaterThan(back);
+    expect(clampDeviceOffset(id, 'q6', [0, -2000], { id: 'magnus-desk-riser', x: 0 })[1]).toBeGreaterThan(back);
   });
 });

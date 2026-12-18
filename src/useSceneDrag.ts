@@ -71,7 +71,7 @@ export function closestPosition(min: number, max: number, initial: number, targe
 }
 
 export function useSceneDrag(
-  { monitors: layout, deskId, height, cover, riser, ethernet, pcMount, hanger, casters, keyboard, mouse, deviceOffset,
+  { monitors: layout, deskId, height, cover, riser, ethernet, pcMount, hanger, casters, keyboard, deviceOffset,
     boomArm, boomX, boomPose, speakerStands, speakerAim, speakerPositions, ergoArchHeight }: Setup,
   renderedLidAngle: RefObject<number | null>,
   onCommit: (before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => void,
@@ -79,7 +79,6 @@ export function useSceneDrag(
   onLidMoving: () => void,
   cameraReset: number,
   monitorDragMode: MonitorDragMode,
-  dragSnap: boolean,
 ) {
   const { camera, gl, scene } = useThree();
   const [hover, setHover] = useState<Grip | null>(null);
@@ -119,8 +118,8 @@ export function useSceneDrag(
         const { dragIndex, dragSection, rotationCorner } = object.userData;
         if (sections.includes(dragSection)) {
           let section: Section = dragSection;
-          if (monitorDragMode === 'slide' && (section === 'lower' || section === 'upper')) section = 'clamp';
-          if (!fineAdjustments && (section === 'lower' || section === 'upper' || section === 'rotation')) return null;
+          if (!fineAdjustments && (section === 'lower' || section === 'upper')) section = 'clamp';
+          if (!fineAdjustments && section === 'rotation') return null;
           if (fineAdjustments && section === 'screen' && rotationCorner && !event.ctrlKey && !event.metaKey) {
             const point = object.worldToLocal(hit.point.clone());
             if (point.x >= rotationCorner[0] && point.y >= rotationCorner[1]) section = 'rotation';
@@ -150,7 +149,8 @@ export function useSceneDrag(
 
       const { index, section, hit } = picked;
       // Keep the gesture mode fixed until release, even if the modifier changes.
-      const aimScreen = fineAdjustments || monitorDragMode === 'aim' || event.ctrlKey || event.metaKey;
+      const dragSnap = !event.shiftKey;
+      const aimScreen = fineAdjustments || event.ctrlKey || event.metaKey;
       const bounds = canvas.getBoundingClientRect();
       const transform = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const pixel = (point: Vector3): Pixel => {
@@ -263,15 +263,16 @@ export function useSceneDrag(
           };
         }
         if (section === 'desktop-devices') {
+          if (!keyboard) return current => ({ update: current });
           const plane = new Plane(new Vector3(0, 1, 0), -hit.y);
-          const [startX, startZ] = clampDeviceOffset(deskId, keyboard, !!mouse, deviceOffset, riser);
+          const [startX, startZ] = clampDeviceOffset(deskId, keyboard, deviceOffset, riser);
           const projected = new Vector3();
           const startPixel = screenPoint.clone();
           return (current, x, y) => {
             screenPoint.set(startPixel.x + 2 * x / bounds.width, startPixel.y - 2 * y / bounds.height);
             raycaster.setFromCamera(screenPoint, camera);
             if (!raycaster.ray.intersectPlane(plane, projected)) return { update: current };
-            return { update: { ...current, deviceOffset: clampDeviceOffset(deskId, keyboard, !!mouse,
+            return { update: { ...current, deviceOffset: clampDeviceOffset(deskId, keyboard,
               [startX + (projected.x - hit.x) / mm(1), startZ + (projected.z - hit.z) / mm(1)], riser) } };
           };
         }
@@ -555,8 +556,8 @@ export function useSceneDrag(
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
-  }, [boomArm, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, dragSnap, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
-    mouse, pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
+  }, [boomArm, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, deviceOffset, ethernet, gl, hanger, height, keyboard, layout, monitorDragMode,
+    pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
 
   return { hover, preview, guide };
 }

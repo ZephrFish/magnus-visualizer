@@ -15,7 +15,7 @@ function Detail({ at, size, color }: { at: Point; size: Point; color: string }) 
 }
 
 export default function PowerStripScene({ deskId }: { deskId: DeskId }) {
-  const { left, z, top, floor, sockets, outlet, plug, strainRelief, feed } =
+  const { left, z, top, floor, sockets, usbC, outlet, plug, strainRelief, feed } =
     useMemo(() => powerStripGeometry(deskId), [deskId]);
   const path = useMemo(() => feed.map((point) => new Vector3(...point)), [feed]);
   const { length, depth, height, usbACount } = powerStripSpec;
@@ -24,7 +24,7 @@ export default function PowerStripScene({ deskId }: { deskId: DeskId }) {
   const panel = useMemo(() => new RoundedBoxGeometry(mm(length - 10), mm(3), mm(depth - 9), 2, mm(1.5)),
     [length, depth]);
   useEffect(() => () => { shell.dispose(); panel.dispose(); }, [shell, panel]);
-  const usbX = left + length - 28;
+  const usbX = usbC[0];
   return <group name="power-strip">
     <mesh geometry={shell} position={[mm(left + length / 2), mm(floor + (height - 2) / 2), mm(z)]}
       castShadow receiveShadow raycast={() => null}>
@@ -44,7 +44,7 @@ export default function PowerStripScene({ deskId }: { deskId: DeskId }) {
       <Detail at={[usbX, top + 0.15, portZ]} size={[13.2, 0.34, 5.8]} color="#656868" />
       <Detail at={[usbX, top + 0.34, portZ]} size={[11.7, 0.25, 4.2]} color="#0a0b0c" />
     </group>)}
-    <Detail at={[usbX, top + 0.22, z + 12.5]} size={[8.5, 0.5, 3.3]} color="#131819" />
+    <Detail at={[usbX, top + 0.22, usbC[2]]} size={[8.5, 0.5, 3.3]} color="#131819" />
     <Detail at={[left + 26, top + 1.1, z]} size={[10, 2.4, 18]} color="#171b1c" />
     <Detail at={[left + 46, top + 0.3, z]} size={[4.5, 0.7, 1.2]} color="#65a37a" />
     <mesh position={[mm(left - 4), mm(strainRelief[1]), mm(z)]} rotation-z={Math.PI / 2} raycast={() => null}>

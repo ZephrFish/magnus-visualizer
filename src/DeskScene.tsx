@@ -1,3 +1,7 @@
+import MidTowerCase from './MidTowerCase';
+import EvoCase from './EvoCase';
+import PcCableScene from './PcCableScene';
+import { hasCables, rgbOutlet } from './powerStrip';
 import type { SnapGuide } from './monitorSnap';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
@@ -35,7 +39,6 @@ interface SceneProps {
   isolate: boolean;
   hideDisplays: boolean;
   monitorDragMode: MonitorDragMode;
-  dragSnap: boolean;
   showJaws: boolean;
   cameraReset: number;
   onCameraChange: (pose: CameraPose) => void;
@@ -185,10 +188,10 @@ function EthernetScene({ deskId, height, extender }: {
   </group>;
 }
 
-function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSnap, showJaws, onAdjustment, onContact, onLidMoving,
+function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
   renderedLidAngle, setupLoad, cameraReset }: Omit<SceneProps, 'onCameraChange'>) {
   const { hover, preview: motion, guide } = useSceneDrag(committed, renderedLidAngle, onAdjustment, onContact, onLidMoving,
-    cameraReset, monitorDragMode, dragSnap);
+    cameraReset, monitorDragMode);
   const setup = motion ? { ...committed, ...motion } : committed;
   const desk = getDesk(setup.deskId);
   const colors = finishes[setup.finish];
@@ -242,8 +245,8 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSn
             </group>
             {setup.magpad && !showJaws && <MagpadScene deskId={setup.deskId}
               design={magpadDesign(setup.deskId, setup.finish, setup.magpad)} />}
-            {!showJaws && (setup.keyboard || setup.mouse) && <DesktopDevicesScene deskId={setup.deskId}
-              keyboard={setup.keyboard} mouse={setup.mouse} hasMat={!!setup.magpad} offset={setup.deviceOffset} riser={setup.riser} />}
+            {!showJaws && setup.keyboard && <DesktopDevicesScene deskId={setup.deskId}
+              keyboard={setup.keyboard} hasMat={!!setup.magpad} offset={setup.deviceOffset} riser={setup.riser} />}
             <Box size={[desk.width - 82, 25, 145]} at={[0, -32.5, frameZ]} color={colors.frame} />
             <Box size={[244, 2, 111]} at={[0, -45.8, frameZ]} color={colors.frame} />
             <Box size={[158, 21, 73]} at={[0, -57, frameZ]} color="#2c3132" />
@@ -280,15 +283,17 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSn
             <Box size={[56, 16, 102]} at={[0, tray.floor + 8, tray.back + desk.tray.depth / 2]} color={colors.frame} />}
           {!isolate && setup.hanger && <HangerScene deskId={setup.deskId} hanger={setup.hanger} finish={setup.finish}
             highlighted={hover?.section === 'hanger'} />}
-          {!isolate && setup.pcMount && <PcMountScene deskId={setup.deskId} mount={setup.pcMount} />}
+          {!isolate && setup.pcMount && <PcMountScene deskId={setup.deskId} mount={setup.pcMount} finish={setup.pcMount.caseFinish ?? setup.finish} />}
           {!isolate && setup.riser && <DeskRiser deskId={setup.deskId} riser={setup.riser} deskFinish={setup.finish}
             cutaway={showJaws} highlighted={hover?.section === 'riser'} />}
-          {setup.powerStrip && <PowerStripScene deskId={setup.deskId} />}
+          {(setup.powerStrip || hasCables(setup)) && <PowerStripScene deskId={setup.deskId} />}
           {!isolate && setup.boomArm && <BoomArmScene setup={setup} />}
           {setup.speakerStands && <SpeakerCableScene setup={setup} trayOnly={isolate} />}
           {!isolate && setup.speakerStands && <SpeakerMountScene setup={setup} />}
-          {setup.magrgb && <MagrgbScene deskId={setup.deskId} mode={setup.magrgb} powerStrip={setup.powerStrip} />}
-          {setup.monitors.screens.some((screen) => !screen.laptop) && <MonitorCableScene setup={setup} trayOnly={isolate} hideDisplays={hideDisplays} />}
+          {setup.magrgb && <MagrgbScene deskId={setup.deskId} mode={setup.magrgb} outlet={rgbOutlet(setup)} />}
+          {setup.pcMount && <PcCableScene setup={setup} isolate={isolate} hideDisplays={hideDisplays} />}
+          {setup.monitors.screens.some(screen => !screen.laptop) &&
+            <MonitorCableScene setup={setup} trayOnly={isolate} hideDisplays={hideDisplays} />}
           {!isolate && <MonitorScene setup={setup} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode} hover={hover} />}
           {!isolate && guide && [8, 4].map((width, index) => <mesh key={width}
             position={guide.start.map((value, axis) => mm((value + guide.end[axis]) / 2)) as Point}
@@ -302,16 +307,34 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSn
   );
 }
 
-function PcMountScene({ deskId, mount }: { deskId: Setup['deskId']; mount: NonNullable<Setup['pcMount']> }) {
+const caseColors = {
+  black: { grille: '#161819', vent: '#505557' },
+  white: { grille: '#595d5e', vent: finishes.white.cover },
+};
+
+function PcMountScene({ deskId, mount, finish }: {
+  deskId: Setup['deskId']; mount: NonNullable<Setup['pcMount']>; finish: Setup['finish'];
+}) {
   const { parts, tower, fasteners, marks } = useMemo(() => pcMountGeometry(deskId, mount), [deskId, mount]);
   const [x, y, z] = tower.at;
-  const front = z + mount.depth / 2 - 2.75;
+  const { width, height, depth } = mount;
+  const front = z + depth / 2;
+  const paint = { ...caseColors[finish], shell: finishes[finish].top, panel: finishes[finish].top, rim: finishes[finish].frame };
+  // Reserve the last 5 mm for the fascia and grille inside the collision envelope.
   return <group name="premium-pc-mount">
-    <Box {...tower} />
-    <Box size={[mount.width - 12, mount.height - 24, 2]} at={[x, y, front + 1]} color="#1c2024" />
-    {Array.from({ length: 12 }, (_, i) =>
-      <Box key={i} size={[mount.width - 34, 2, 1]} at={[x, y + (i - 5.5) * 8, front + 2.5]} color="#353b3e" />)}
-    <Box size={[12, 5, 1]} at={[x, y + mount.height / 2 - 24, front + 2.5]} color="#555f62" />
+    {mount.model === 'o11d-evo' ? <EvoCase at={tower.at} finish={finish} /> :
+      mount.model ? <MidTowerCase model={mount.model} at={tower.at} finish={finish} /> : <>
+    <Box size={[width - 4, height, depth - 5]} at={[x, y, z - 2.5]} color={paint.shell} />
+    {[-1, 1].map(side =>
+      <Box key={side} size={[2, height - 12, depth - 17]} at={[x + side * (width / 2 - 1), y, z - 2.5]} color={paint.panel} />)}
+    <Box size={[width, height, 2]} at={[x, y, front - 4]} color={paint.rim} />
+    <Box size={[width - 5, height - 5, 1]} at={[x, y, front - 2.5]} color={paint.shell} />
+    <Box size={[width - 28, height - 72, 1]} at={[x, y - 12, front - 1.5]} color={paint.grille} />
+    {Array.from({ length: 24 }, (_, i) =>
+      <Box key={i} size={[width - 32, 3, 1]} at={[x, y - 12 + (i - 11.5) * (height - 72) / 24, front - 0.5]}
+        color={paint.vent} />)}
+    <Box size={[20, 5, 2]} at={[x, y + height / 2 - 24, front - 1]} color="#888888" emissive="#eeeeee" />
+    </>}
     {parts.map(({ name, size, at, color }, i) => <Box key={name + i} size={size} at={at} color={color} />)}
     {marks.map((mark, i) => <Box key={i} {...mark} />)}
     {fasteners.map((at, i) => <Fastener key={i} at={at} color="#64676b" />)}

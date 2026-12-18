@@ -53,11 +53,15 @@ describe('boom arm collisions', () => {
     expect(result).toEqual({ pose: defaultBoomPose, hit: undefined });
   });
 
-  it('checks the tray lid against the boom in a desk-only setup', () => {
-    const setup = { ...defaultSetup, boomArm: 'rear' as const, boomPose: { ...defaultBoomPose, yaw: 180, lower: 15, upper: 15 } };
+  it('stops at the boom midway through the lid swing even when both endpoints clear', () => {
+    const setup = { ...defaultSetup, deskId: 'magnus-pro-xl' as const, boomArm: 'rear' as const,
+      boomPose: { yaw: 136, lower: 15, upper: -25 } };
+    expect(contacts({ ...setup, cover: 100 })).toEqual([]);
     expect(contacts(setup)).toEqual([]);
     const result = guardCover(setup, 100);
-    expect(result.hit).toMatchObject({ second: 'tray lid' });
+    expect(result.hit).toMatchObject({ first: 'boom arm lower link', second: 'tray lid' });
+    expect(result.cover).toBeGreaterThan(0);
+    expect(contacts({ ...setup, cover: result.cover })).toEqual([]);
     expect(result.cover).toBeLessThan(100);
   });
 });

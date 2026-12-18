@@ -2,7 +2,8 @@ import { Euler, Vector3 } from 'three';
 import { defaultSpeakerAim, desktopSpeakerSpec, speakerMounts, speakerSpec } from './audioAccessories';
 import { getDesk } from './catalog';
 import { preview, trayGeometry } from './geometry';
-import { powerStripGeometry, powerStripSpec } from './powerStrip';
+import { trayLead } from './trayLead';
+import { powerStripGeometry } from './powerStrip';
 import type { Point, Setup } from './setup';
 
 export const speakerPorts = {
@@ -45,15 +46,7 @@ export function speakerCableRoutes(setup: Setup) {
   const left = branch(0, speakerPorts.passive, 0);
   const right = branch(1, speakerPorts.active, -4);
   const power = branch(1, speakerPorts.power, 4);
-  const strip = setup.powerStrip ? powerStripGeometry(setup.deskId) : undefined;
-  const socket = strip?.sockets.at(-1);
-  const end = power[power.length - 1];
-  if (socket) {
-    const [x, y, z] = socket;
-    const aisle = z + powerStripSpec.depth / 2 + 9;
-    power.push(point(end.x, y + 19, aisle), point(x, y + 19, aisle), point(x, y + 19, z), point(x, y + 11, z));
-  } else {
-    power.push(point(end.x - 23, tray.floor + 5, tray.back + 55), point(end.x - 56, tray.floor + 5, tray.back + 58));
-  }
+  const socket = powerStripGeometry(setup.deskId).sockets[5];
+  power.splice(8, 2, ...trayLead(setup.deskId, power[8], socket, 5));
   return { left, right, power, socket };
 }

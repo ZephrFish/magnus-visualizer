@@ -9,10 +9,19 @@ type Vec = [number, number, number];
 
 // Approximate distance from the arm's tilt axis to the VESA mounting face.
 export const headOffset = 29;
+export const plateBack = headOffset - 5;
 
 export const sizes = [24, 27, 32, 34, 38, 40, 45, 49, 57] as const;
 export const ratios = { '16:9': 16 / 9, '21:9': 21 / 9, '32:9': 32 / 9 } as const;
 export type Ratio = keyof typeof ratios;
+export type ScreenSize = typeof sizes[number];
+
+// Typical formats for the size picker. Imported setups retain their saved ratio.
+export const sizeRatios: Record<ScreenSize, Ratio> = {
+  24: '16:9', 27: '16:9', 32: '16:9',
+  34: '21:9', 38: '21:9', 40: '21:9', 45: '21:9',
+  49: '32:9', 57: '32:9',
+};
 export const poses = {
   baseYaw: { label: 'Base swivel', min: -180, max: 180 },
   elbowYaw: { label: 'Elbow swivel', min: -172, max: 172 },
@@ -331,9 +340,8 @@ export function fitWarnings(screen: Monitor, kind: MountKind) {
   else if (screen.mass < mount.minMass || screen.mass > mount.maxMass) warnings.push(
     'Weight is outside the ' + mount.minMass + '–' + mount.maxMass + ' kg published range.',
   );
-  if (screen.vesa === null) warnings.push('VESA pattern is unknown.');
-  if (screen.vesa === 'other') warnings.push('This mount supports 75 × 75 or 100 × 100 mm VESA.');
-  if (screen.recess > 20) warnings.push('Recess exceeds the 20 mm published standoff allowance.');
+  if (screen.vesa === 'other') warnings.push('The saved mounting pattern is unsupported.');
+  if (screen.recess > 20) warnings.push('The saved mounting recess exceeds the supported depth.');
   return warnings;
 }
 

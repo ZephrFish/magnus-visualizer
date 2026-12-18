@@ -15,7 +15,7 @@ export const riserSpec = {
   // boundary from both inner faces because the red zone has no dimension callouts.
   armZoneHalfWidth: 240,
   loadLimit: 70,
-  manual: 'https://assets.secretlab.co/assets/english_secretlab_magnus_desk_riser_assembly_20231023.pdf#page=1',
+  manual: 'https://assets.secretlab.co/assets/secretlab-magnus-desk-riser-assembly-guide-and-user-manual-en.pdf#page=5',
   storefront: 'https://secretlab.co/products/magnus-desk-riser',
   whiteSku: 'M-RISER-WHITE',
 } as const;
