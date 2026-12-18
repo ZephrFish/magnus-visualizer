@@ -1,4 +1,5 @@
-import { useState, type RefObject } from 'react';
+import { useNotice } from '../useNotice';
+import { type RefObject } from 'react';
 import type { Group } from 'three';
 import type { Setup } from '../setup';
 import { shareHash } from './links';
@@ -7,7 +8,7 @@ import { ModelDownloads } from './ModelDownloads';
 type Props = { active: Setup; modelRef: RefObject<Group | null> };
 
 export function SharePanel({ active, modelRef }: Props) {
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useNotice(2500);
   const shareURL = location.origin + location.pathname + shareHash(active);
 
   return (

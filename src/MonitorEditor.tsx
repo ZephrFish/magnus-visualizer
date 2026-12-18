@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useNotice } from './useNotice';
+import { type ReactNode } from 'react';
 import type { DeskId } from './catalog';
 import { acceptsLaptop } from './laptop';
 import { changeMountedDevice, changeMountSurface, changeSingleMount, fitWarnings, monitorProblem, mountSpecs, screenRig, sizes, supportsRiserMount,
@@ -28,7 +29,7 @@ function SelectField({ label, children, value, onChange }: {
 
 export default function MonitorEditor({ layout, deskId, riser, selected, onSelect, changeLayout, mountOptions,
   onInspect, onFineAdjustments }: Props) {
-  const [error, setError] = useState('');
+  const [error, setError] = useNotice();
   const index = Math.min(selected, layout.screens.length - 1);
   const screen = layout.screens[index];
   if (!screen) return null;

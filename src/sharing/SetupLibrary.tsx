@@ -1,3 +1,4 @@
+import { useNotice } from '../useNotice';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getDesk } from '../catalog';
 import { useStore } from '../store';
@@ -15,7 +16,7 @@ export default function SetupLibrary({
   const { named, storageAvailable, save, rename, remove } = useStore();
   const [action, setAction] = useState<Action | null>(null);
   const [name, setName] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useNotice(2500);
   const dialog = useRef<HTMLDialogElement>(null);
 
   function start(next: Action) {

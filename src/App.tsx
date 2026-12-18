@@ -1,3 +1,4 @@
+import { useNotice } from './useNotice';
 import type { Group } from 'three';
 import { SharePanel } from './sharing/SharePanel';
 import { sharedSetup } from './sharing/links';
@@ -69,7 +70,7 @@ export default function App() {
   const [showJaws, setShowJaws] = useState(false);
   const [browsingLayouts, setBrowsingLayouts] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
-  const [snapStatus, setSnapStatus] = useState('');
+  const [snapStatus, setSnapStatus] = useNotice(2000);
 
   const [panel, setPanel] = useState<Target | 'shop' | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
   const [saveRequest, setSaveRequest] = useState(0);
@@ -124,7 +125,7 @@ export default function App() {
   const [cameraReset, setCameraReset] = useState(0);
   const [setupLoad, setSetupLoad] = useState(0);
   const renderedLidAngle = useRef<number | null>(null);
-  const [movementStatus, setMovementStatus] = useState('');
+  const [movementStatus, setMovementStatus] = useNotice();
   const desk = getDesk(active.deskId);
   const { magpad } = active;
   const selectedMat = magpad && magpadDesigns[magpadDesign(active.deskId, active.finish, magpad)];
