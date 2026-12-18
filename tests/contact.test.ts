@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deskIds } from '../src/catalog';
-import { contacts, guardCover, guardMonitors } from '../src/contact';
+import { contactMessage, contacts, guardCover, guardMonitors } from '../src/contact';
 import { headSwivel, makeLayout, presetIds, screenRig, type MonitorLayout, type Pose } from '../src/monitors';
 import { defaultSetup } from '../src/setup';
 
@@ -95,5 +95,17 @@ describe('preview collision geometry', () => {
     expect(stopped.clampX).toBeLessThan(0);
     expect(screenRig(guarded.monitors, 1, model.deskId)).toEqual(screenRig(monitors, 1, model.deskId));
     expect(contacts({ ...model, monitors: guarded.monitors })).toEqual([]);
+  });
+});
+
+describe('monitor collision guidance', () => {
+  const hit = { first: 'monitor 1', second: 'monitor 2', depth: 1 };
+  it('only suggests moving separate clamps apart', () => {
+    expect(contactMessage(hit, makeLayout('dual'))).toContain('Drag the screens apart');
+    expect(contactMessage(hit, makeLayout('widePortrait'))).toContain('Inspect clamps');
+  });
+
+  it('handles a rejected layout with more screens than the active one', () => {
+    expect(contactMessage(hit, makeLayout('single'))).toContain('monitor 2');
   });
 });

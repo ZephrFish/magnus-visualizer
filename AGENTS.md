@@ -23,3 +23,13 @@ Preserve the camera when changing tabs or desk sizes. Prefer direct dragging and
 2. Add regression tests in `tests/` for changed behavior. Run `npm test`, `npm run build` and `git diff --check`.
 3. Inspect affected flows in a WebGL 2 browser at desktop and narrow widths. For setup changes, check undo, reload, share and clone. Report any checks you could not run.
 4. Keep generated builds out of Git. Push only when requested. Netlify handles deployment from GitHub.
+
+## Pull request visuals
+
+PRs that change what users see or how they interact with the visualizer must include visual evidence in the PR description.
+
+- For layout, geometry, lighting or material changes, include before and after screenshots using the same setup, camera and viewport. Show both desktop and narrow widths when responsive behavior changes.
+- For dragging, snapping, collisions, animation or other behavior that depends on motion, include a short recording showing the interaction and its result.
+- Label each capture with the setup and steps needed to reproduce it. Attach the media or link to a recording or image reviewers can access. If capture is blocked, explain why and mark the evidence as pending.
+
+Documentation and internal changes with no visible effect do not need captures.

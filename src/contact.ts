@@ -5,7 +5,7 @@ import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
 import { getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, legGeometry, preview, trayGeometry } from './geometry';
-import { clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
+import { clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
 import { riserGeometry, riserPlacement, type Riser } from './riser';
 import { ethernetGeometry } from './ethernet';
 import { pcMountGeometry } from './pcMount';
@@ -403,9 +403,22 @@ function sweep(model: Model, frames: number, at: (t: number) => Model, discrete 
   return { progress: 1, hit: undefined };
 }
 
-export const contactMessage = ({ first, second }: Contact) => second.endsWith('joint limit')
-  ? first.charAt(0).toUpperCase() + first.slice(1) + ' reached its ' + second + '.'
-  : 'Stopped when ' + first + ' met ' + second + '.';
+export function contactMessage({ first, second }: Contact, layout: MonitorLayout) {
+  if (second.endsWith('joint limit')) {
+    return first.charAt(0).toUpperCase() + first.slice(1) + ' reached its ' + second + '. Drag back toward the starting position.';
+  }
+  const message = 'Stopped when ' + first + ' met ' + second + '.';
+  const monitorIndex = (name: string) => Number(/^monitor (\d+)$/.exec(name)?.[1]) - 1;
+  const a = monitorIndex(first);
+  const b = monitorIndex(second);
+  if (layout.screens[a] && layout.screens[b]) {
+    return message + (clampKey(layout, a) === clampKey(layout, b)
+      ? ' Drag the screens apart or choose a smaller screen.'
+      : ' Use Inspect clamps to slide the clamps farther apart.');
+  }
+  if (layout.screens[a] && second === 'desktop') return message + ' Drag the screen higher.';
+  return message;
+}
 
 export function withPose(layout: MonitorLayout, index: number, pose: Pose): MonitorLayout {
   return { ...layout, screens: layout.screens.map((screen, i) => i === index ? { ...screen, pose } : screen) };

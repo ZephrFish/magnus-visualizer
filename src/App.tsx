@@ -4,7 +4,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
+import { Laptop, PcCase, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
 import { sections, categories, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -76,11 +76,13 @@ export default function App() {
   const [picked, setPicked] = useState<Target>();
   const {past,future} = useHistory();
   const selectedAccessory = panel && panel in categories ? panel as AccessoryId : undefined;
-  const category = selectedAccessory ? categories[selectedAccessory] : panel;
+  const [fromDevices, setFromDevices] = useState(false);
+  const category = fromDevices ? 'peripherals' : selectedAccessory ? categories[selectedAccessory] : panel;
   const modelRef = useRef<Group>(null);
   const [cloneError,setCloneError] = useState('');
   const [incoming,setIncoming] = useState(()=>sharedSetup(location.hash));
-  function open(next?: typeof panel) {
+  function open(next?: typeof panel, viaDevices = false) {
+    setFromDevices(viaDevices);
     if (next === 'share') {
       setHideDisplays(false);
       setShowJaws(false);
@@ -176,7 +178,7 @@ export default function App() {
   const resetCamera = () => setCameraReset((count) => count + 1);
   const reportContact = useCallback((hit?: Contact) => {
     setSnapStatus('');
-    setMovementStatus(hit ? contactMessage(hit) : '');
+    setMovementStatus(hit ? contactMessage(hit, useStore.getState().active.monitors) : '');
   }, []);
   const reportLidMoving = useCallback(() => setMovementStatus('Wait for the tray lid to stop moving.'), []);
 
@@ -495,7 +497,7 @@ export default function App() {
         </nav>
         <section hidden={!panel} className="controls" aria-label="Configuration">
           <div className="panel-title">
-            {selectedAccessory && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
+            {(selectedAccessory || fromDevices) && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
             <h2>{panelTitle}</h2>
             <button aria-label="Close panel" onClick={()=>open()}><X/></button>
           </div>
@@ -511,9 +513,14 @@ export default function App() {
                   {deskId===id && <Check className="badge"/>}
                 </button>)}
               </div>
-              {desk.finishes.length > 1 && <fieldset className="finish-section">
+              <fieldset className="finish-section">
                 <legend>Finish</legend>
-                <div className="finish-options">
+                {desk.finishes.length === 1 ? (
+                  <div className="fixed-finish">
+                    <span className="swatch" style={{ background: finishes[desk.finishes[0]].swatch }} />
+                    Available in {finishes[desk.finishes[0]].name} only
+                  </div>
+                ) : <div className="finish-options">
                   {desk.finishes.map((finish) => (
                     <label key={finish} className="finish-option">
                       <input type="radio" name="finish" checked={finish === active.finish} onChange={() => change({ finish })} />
@@ -521,8 +528,8 @@ export default function App() {
                       <span>{finishes[finish].name}</span>
                     </label>
                   ))}
-                </div>
-              </fieldset>}
+                </div>}
+              </fieldset>
               <div className="viewer-readouts">
                 <span className="viewer-readout">Desk height <output>{mmText(height + casterRise(casters))} mm</output></span>
                 <span className="viewer-readout">Tray lid <output>{cover === 0 ? 'Closed' : cover === 100 ? 'Open' : cover + '%'}</output></span>
@@ -535,6 +542,8 @@ export default function App() {
                 browse={() => { setBrowsingLayouts(true); setMonitorDragMode('position'); setPicked(undefined); }}
                 choose={choosePreset} />
               {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
+                {!isolate && !hideDisplays && monitorDragMode === 'position' && hasMonitor &&
+                  <p className="secondary swivel-tip">Hold <kbd>⌘ Command</kbd> or <kbd>Ctrl</kbd> and drag a screen sideways to swivel it.</p>}
           <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
             selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors}
             mountOptions={<>
@@ -575,6 +584,17 @@ export default function App() {
                 </select>
               </label>
               <p className="secondary">Each keyboard includes the {mouseSpec.name}. Drag either device to move both.</p>
+              <button className="row" onClick={() => {
+                open('pc', true);
+                if (!pcMount) add.pc();
+              }}><PcCase />{pcMount ? 'Edit PC & mount' : 'Add PC & mount'}</button>
+              <button className="row" onClick={() => {
+                open('monitors', true);
+                if (hasLaptop) setSelectedScreen(monitors.screens.findIndex(screen => screen.laptop));
+                else if (hasMonitor) setBrowsingLayouts(true);
+                else choosePreset('laptop');
+              }}><Laptop />{hasLaptop ? 'Edit laptop' : hasMonitor ? 'Laptop layouts' : 'Add laptop & mount'}</button>
+              {hasMonitor && !hasLaptop && <small className="secondary">Choose Laptop only to replace your screens, or change a compatible arm’s Mounted device in Monitors.</small>}
             </div>
 
             {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
@@ -807,7 +827,7 @@ export default function App() {
                     ? <li>Drag a clamp to slide it, an arm link to adjust its joint, or a screen to aim it. Drag a green corner to rotate the screen.</li>
                     : <li>Drag an arm or clamp to slide the mount. Hold Shift before dragging a screen to skip snapping.</li>)}
                   {!isolate && !!monitors.screens.length && !hideDisplays &&
-                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, open Mount & device and select Fine adjustments.</li>}
+                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, select Fine adjustments in Monitors.</li>}
                   <li>Drag the background to orbit. Scroll or pinch to zoom. Right-drag or use two fingers to pan.</li>
                 </ul>
               </details>
