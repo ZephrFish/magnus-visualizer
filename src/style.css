@@ -231,9 +231,12 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  .products img{height:60px}
  .products button{padding:8px}
  .views{height:34px;font-size:12px}
- .scene{top:34px;bottom:calc(var(--sheet) + var(--edge))}
+ /* Reserve the sheet in the camera projection, never in the touch surface. */
+ .scene{inset:0}
+ .scene canvas{touch-action:none;-webkit-user-select:none;user-select:none}
+ .camera-frame{top:34px;bottom:calc(var(--sheet) + var(--edge))}
  .viewer-status{bottom:calc(var(--sheet) + 72px)}
- .scene-tools{bottom:4px}
+ .scene-tools{bottom:calc(var(--sheet) + var(--edge) + 4px)}
 }
 @media(max-width:380px){.bar h1 span{display:none}}
 
@@ -270,3 +273,11 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .fixed-finish { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
 .swivel-tip { margin: 8px 0; }
 .swivel-tip kbd { font: inherit; color: inherit; border: var(--border); border-radius: 4px; padding: 1px 4px; }
+
+.swivel-touch { display: none; }
+@media (pointer: coarse) {
+  .swivel-touch { display: inline; }
+  .swivel-keys { display: none; }
+}
+.scene-tools, .incoming { pointer-events: none; }
+.scene-tools button { pointer-events: auto; }

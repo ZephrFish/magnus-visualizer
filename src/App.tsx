@@ -534,7 +534,9 @@ export default function App() {
                 choose={choosePreset} />
               {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
                 {!isolate && !hideDisplays && monitorDragMode === 'position' && hasMonitor &&
-                  <p className="secondary swivel-tip">Hold <kbd>⌘ Command</kbd> or <kbd>Ctrl</kbd> and drag a screen sideways to swivel it.</p>}
+                  <p className="secondary swivel-tip"><span className="swivel-keys">Hold <kbd>⌘ Command</kbd> or <kbd>Ctrl</kbd> and drag a screen sideways to swivel it.</span>
+                    <span className="swivel-touch">Drag a screen sideways with two fingers to swivel it.</span>
+                  </p>}
           <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
             selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors}
             mountOptions={<>
@@ -807,7 +809,7 @@ export default function App() {
                     ? <li>Drag a clamp to slide it, an arm link to adjust its joint, or a screen to aim it. Drag a green corner to rotate the screen.</li>
                     : <li>Drag an arm or clamp to slide the mount. Hold Shift before dragging a screen to skip snapping.</li>)}
                   {!isolate && !!monitors.screens.length && !hideDisplays &&
-                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, select Fine adjustments in Monitors.</li>}
+                    <li>Hold Ctrl or Command while dragging a screen sideways to swivel it. On touch, drag the screen sideways with two fingers.</li>}
                   <li>Drag the background to orbit. Scroll or pinch to zoom. Right-drag or use two fingers to pan.</li>
                 </ul>
               </details>

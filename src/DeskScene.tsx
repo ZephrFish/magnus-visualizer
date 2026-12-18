@@ -577,14 +577,12 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
     if (!selection || selection==='desk' || isolate) return;
     const root = selection==='monitors' ? scene.getObjectByName('screen-arm-'+(selectedScreen+1)) : scene;
     const names = selection==='monitors' ? ['generic-monitor-housing'] : Object.keys(productNames).filter(name=>productNames[name]===selection);
-    const helpers = names.flatMap(name=>{
-      const part = root?.getObjectByName(name);
-      if (!part) return [];
+    const helpers = names.flatMap(name => root?.getObjectsByProperty('name', name) ?? []).map(part => {
       const helper = new Box3Helper(new Box3(),0x378aff);
       helper.onBeforeRender = () => { helper.box.setFromObject(part); };
       helper.box.setFromObject(part);
       scene.add(helper);
-      return [helper];
+      return helper;
     });
     return ()=>helpers.forEach(helper=>{scene.remove(helper);helper.dispose()});
   },[selection,selectedScreen,scene,setup,hideDisplays,isolate]);

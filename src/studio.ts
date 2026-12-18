@@ -14,7 +14,7 @@ export type Target = Section | AccessoryId;
 export const productNames: Record<string, Target> = {
   'premium-pc-mount':'pc', 'magnus-desk-riser':'riser', 'magpad-desk-mat':'mat',
   'magnetic-headphone-hanger':'hanger', 'lockable-caster':'casters', 'magnus-boom-arm':'boom',
-  'magnus-speaker-stand-pair':'speakers', 'ergoarch-monitor-light-bar':'ergo', magrgb:'rgb',
+  'magnus-speaker-stand':'speakers', 'ergoarch-monitor-light-bar':'ergo', magrgb:'rgb',
   'magnetic-ethernet-cable-extender':'ethernet', 'magnetic-cable-anchor':'cables', 'power-strip':'cables', 'magnetic-leg-cable-sheath':'cables',
   'monitor-mounts':'monitors', 'keychron-keyboard':'peripherals','logitech-g-pro-x-superlight-2':'peripherals',
 };

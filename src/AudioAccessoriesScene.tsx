@@ -186,7 +186,7 @@ export function SpeakerMountScene({ setup }: { setup: Setup }) {
   return <group name="magnus-speaker-stand-pair">
     {speakerMounts(setup).map(({ x, z }, index) => {
       const aim = setup.speakerAim?.[index] ?? defaultSpeakerAim;
-      return <group key={index} position={[mm(x), 0, mm(z)]}>
+      return <group key={index} name="magnus-speaker-stand" position={[mm(x), 0, mm(z)]}>
         <group userData={{ dragSection: 'speaker-slide', dragIndex: index }}>
           {[44, platformY - 34].map(y => <group key={y} position={metres([index ? -26 : 26,y,12])}>
             <Part at={[index ? -10 : 10,0,0]} size={[2,10,22]} color={rubber}/>

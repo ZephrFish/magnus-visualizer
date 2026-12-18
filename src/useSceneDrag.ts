@@ -2,7 +2,8 @@ import { ergoArchGeometry, ergoArchSpec } from './ergoArch';
 import { foldedMicDrag, boomLimits, boomMount, boomPoints, boomRearSlots, bound, defaultBoomPose, defaultSpeakerAim, nearestRearSlot, speakerMounts, speakerSpec, type SpeakerAim } from './audioAccessories';
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useState, type RefObject } from 'react';
-import { Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
+import { productNames } from './studio';
+import { Box3, Box3Helper, Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
 import { DESK_HEIGHT } from './catalog';
 import { armPoints, poses, screenRig, type Pose } from './monitors';
 import { dragArmPose, dragMonitorPose, type ArmSection } from './armDragPose';
@@ -28,6 +29,7 @@ interface Grip {
 interface Drag {
   section: Section;
   pointer: number;
+  touch?: { x: number; swivel: (pose: Pose) => Drag['adjust']; second?: { id: number; x: number } };
   start: Pixel;
   index: number;
   adjust: (current: Adjustment, x: number, y: number) => { update: Adjustment; hit?: Contact; guide?: SnapGuide };
@@ -96,12 +98,26 @@ export function useSceneDrag(
     let drag: Drag | null = null;
     let grip: Grip | null = null;
 
+    // Use the same product groups as click selection, including non-draggable parts.
+    const outline = new Box3Helper(new Box3(), 0x80b6ff);
+    let outlined: Object3D | undefined;
+    function highlight(part?: Object3D) {
+      if (part === outlined) return;
+      outlined = part;
+      if (!part) {
+        outline.removeFromParent();
+        return;
+      }
+      outline.box.setFromObject(part);
+      scene.add(outline);
+    }
+
     function cursor(next: Grip | null) {
       if (!sameGrip(grip, next)) {
         grip = next;
         setHover(next);
       }
-      canvas.style.cursor = drag ? 'grabbing' : next ? 'grab' : initialCursor;
+      canvas.style.cursor = drag ? 'grabbing' : next ? 'grab' : outlined ? 'pointer' : initialCursor;
     }
 
     function pick(event: PointerEvent) {
@@ -115,6 +131,13 @@ export function useSceneDrag(
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         return materials.some((material) => material.visible && (!material.transparent || material.opacity >= 0.5));
       });
+      if (event.type === 'pointermove') {
+        let part: Object3D | null = hit?.object ?? null;
+        while (part && !productNames[part.name]) part = part.parent;
+        // These products already tint their interactive surfaces on hover.
+        if (part && ['monitors', 'riser', 'hanger', 'ergo'].includes(productNames[part.name])) part = null;
+        highlight(part ?? undefined);
+      }
       if (!hit) return null;
       for (let object: Object3D | null = hit.object; object; object = object.parent) {
         const { dragIndex, dragSection, rotationCorner } = object.userData;
@@ -138,7 +161,22 @@ export function useSceneDrag(
     }
 
     function pointerDown(event: PointerEvent) {
-      if (drag) { suppress(event); return; }
+      highlight();
+      if (drag) {
+        suppress(event);
+        const touch = drag.touch;
+        if (event.pointerType === 'touch' && touch && !touch.second) {
+          canvas.setPointerCapture(event.pointerId);
+          touch.second = { id: event.pointerId, x: event.clientX };
+          // Start at the current pose so landing the second finger never jumps the arm.
+          drag.adjust = touch.swivel(drag.update.monitors.screens[drag.index].pose);
+          drag.start = [(touch.x + event.clientX) / 2, 0];
+          drag.last = undefined;
+          drag.guide = undefined;
+          setGuide(undefined);
+        }
+        return;
+      }
       if (event.button !== 0 || !event.isPrimary) return;
       const picked = pick(event);
       if (!picked || (picked.section === 'riser' && !riser)) return;
@@ -150,7 +188,7 @@ export function useSceneDrag(
       onContact();
 
       const { index, section, hit } = picked;
-      // Keep the gesture mode fixed until release, even if the modifier changes.
+      // Keyboard modifiers are sampled only at the start of the drag.
       const dragSnap = !event.shiftKey;
       const aimScreen = fineAdjustments || event.ctrlKey || event.metaKey;
       const bounds = canvas.getBoundingClientRect();
@@ -164,11 +202,14 @@ export function useSceneDrag(
       const collisionModel = (current: Adjustment) => ({ ...current, deskId, ethernet, pcMount, casters, boomArm, micModel, speakerModel, speakerStands });
       const adjust = makeAdjustment();
       drag = { pointer: event.pointerId, start: [event.clientX, event.clientY], index, section, adjust, update: initial, moved: false };
+      if (section === 'screen' && event.pointerType === 'touch') {
+        drag.touch = { x: event.clientX, swivel: pose => makeAdjustment(pose) };
+      }
       suppress(event);
       canvas.setPointerCapture(event.pointerId);
       cursor(picked);
 
-      function makeAdjustment(): Drag['adjust'] {
+      function makeAdjustment(swivelStart?: Pose): Drag['adjust'] {
         if (section === 'light-height') {
           const screen = layout.screens[index];
           const rig = screenRig(layout, index, deskId, riser);
@@ -352,7 +393,7 @@ export function useSceneDrag(
           };
         }
         const rig = screenRig(layout, index, deskId, riser);
-        const pose = layout.screens[index].pose;
+        const pose = swivelStart ?? layout.screens[index].pose;
         const translated = (point: readonly [number, number, number]) => new Vector3(...point).multiplyScalar(mm(1)).add(atDeskTop);
         if (section === 'clamp') {
           const projected = (value: number) => pixel(hit.clone().add(new Vector3(mm(value - rig.clampX), 0, 0)));
@@ -371,7 +412,7 @@ export function useSceneDrag(
         }
         const applyPose = (current: Adjustment, next: Pose) => check(current, withPose(current.monitors, index, next));
         if (section === 'screen') {
-          if (!aimScreen) {
+          if (!aimScreen && !swivelStart) {
             const gripOffset = hit.clone().sub(translated(rig.vesa));
             const [hitX, hitY] = pixel(hit.clone());
             const [aboveX, aboveY] = pixel(hit.clone().add(new Vector3(0, 0.01, 0)));
@@ -484,12 +525,19 @@ export function useSceneDrag(
       }
     }
 
+    function tracks(current: Drag, id: number) {
+      return id === current.pointer || id === current.touch?.second?.id;
+    }
+
     function move(event: PointerEvent) {
       if (!drag) { if (event.pointerType === 'mouse' && event.buttons === 0) cursor(pick(event)); return; }
-      if (event.pointerId !== drag.pointer) return;
+      if (!tracks(drag, event.pointerId)) return;
       suppress(event);
-      const x = event.clientX - drag.start[0];
-      const y = event.clientY - drag.start[1];
+      const touch = drag.touch;
+      if (touch?.second?.id === event.pointerId) touch.second.x = event.clientX;
+      else if (touch) touch.x = event.clientX;
+      const x = (touch?.second ? (touch.x + touch.second.x) / 2 : event.clientX) - drag.start[0];
+      const y = touch?.second ? 0 : event.clientY - drag.start[1];
       if (!drag.moved && Math.hypot(x, y) < 3) return;
       if (drag.last?.[0] === x && drag.last[1] === y) return;
       drag.last = [x, y];
@@ -506,7 +554,9 @@ export function useSceneDrag(
       if (!drag) return;
       const complete = drag;
       drag = null;
-      if (canvas.hasPointerCapture(complete.pointer)) canvas.releasePointerCapture(complete.pointer);
+      for (const id of [complete.pointer, complete.touch?.second?.id]) {
+        if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+      }
       setPreview(null);
       setGuide(undefined);
       cursor(null);
@@ -515,18 +565,19 @@ export function useSceneDrag(
     }
 
     function pointerUp(event: PointerEvent) {
-      if (event.pointerId !== drag?.pointer) return;
+      if (!drag || !tracks(drag, event.pointerId)) return;
       move(event);
       finish(true);
     }
 
     function cancel(event: PointerEvent) {
-      if (event.pointerId !== drag?.pointer) return;
+      if (!drag || !tracks(drag, event.pointerId)) return;
       onContact();
       finish(false);
     }
 
     function leave() {
+      highlight();
       if (!drag) cursor(null);
     }
 
@@ -561,6 +612,8 @@ export function useSceneDrag(
       canvas.removeEventListener('wheel', wheel, true);
       window.removeEventListener('keydown', keyDown, true);
       finish(false);
+      highlight();
+      outline.dispose();
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
