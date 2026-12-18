@@ -34,6 +34,7 @@ test('monitor snapshots share an unlit sRGB texture with the bright crest above 
   expect(display.material.map).toBe(monitorWallpaper());
   expect(map.colorSpace).toBe('srgb');
   const { width, height, data } = map.image;
+  if (!data) throw new Error('Expected monitor wallpaper pixel data');
   const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const red = (v: number) => pixels[4 * (Math.floor(v * height) * width + width / 4)];
   expect(red(0.68)).toBeGreaterThan(150);
