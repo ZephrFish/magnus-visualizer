@@ -3,8 +3,8 @@ export const CATALOG_VERSION = 'm0-2026-12-02';
 export const GEOMETRY_VERSION = 'm1.0';
 
 export const finishes = {
-  black: { name: 'Black', top: '#303435', frame: '#272a2c', swatch: '#303434' },
-  white: { name: 'Pure White', top: '#e5e5df', frame: '#d2d4cf', swatch: '#e8e7e1' },
+  black: { name: 'Black', top: '#303435', cover: '#303435', frame: '#272a2c', swatch: '#303434' },
+  white: { name: 'Pure White', top: '#e5e5df', cover: '#ced3d8', frame: '#d2d4cf', swatch: '#e8e7e1' },
 } as const;
 
 export type Finish = keyof typeof finishes;

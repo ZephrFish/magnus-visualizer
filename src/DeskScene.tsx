@@ -89,6 +89,7 @@ function Foot({ x, z, height, color, powered, hasCasters }: {
 }) {
   const foot = useMemo(footOutline, []);
   const { outer, middle, inner } = legGeometry(height);
+  const collar = color === finishes.white.frame ? '#a7aeb6' : color;
   const stages = [
     { span: outer, width: 76, depth: preview.legStageDepths[0] },
     { span: middle, width: 68, depth: preview.legStageDepths[1] },
@@ -110,8 +111,8 @@ function Foot({ x, z, height, color, powered, hasCasters }: {
       {stages.map(({ span: [bottom, top], width, depth }) => (
         <Box key={width} size={[width, top - bottom, depth]} at={[0, (bottom + top) / 2, z]} color={color} />
       ))}
-      <Box size={[79, 7, 90]} at={[0, outer[1] - 3.5, z]} color={color} />
-      <Box size={[71, 6, 82]} at={[0, middle[1] - 3, z]} color={color} />
+      <Box size={[79, 7, 90]} at={[0, outer[1] - 3.5, z]} color={collar} />
+      <Box size={[71, 6, 82]} at={[0, middle[1] - 3, z]} color={collar} />
       <Box size={[81, 17, 92]} at={[0, preview.footHeight + 8.5, z]} color={color} />
       {powered && <>
         <Box size={[preview.powerInlet.width, preview.powerInlet.height, 2.5]} at={[0, preview.powerInlet.y, z - 44]} color="#303638" />
@@ -265,7 +266,7 @@ function Desk({ setup: committed, isolate, hideDisplays, monitorDragMode, dragSn
             </group>
           ))}
           <group ref={cover} position={[0, mm(-preview.coverPivotDrop), mm(hingeZ)]} userData={{ dragSection: 'lid' }}>
-            <FoldedCover {...coverPanel} color={hover?.section === 'lid' ? '#657f77' : colors.top} ghost={showJaws} />
+            <FoldedCover {...coverPanel} color={hover?.section === 'lid' ? '#657f77' : colors.cover} ghost={showJaws} />
             {showJaws && <Box size={[78, 3, 17]}
               at={[0, preview.coverPivotDrop - 1.5, coverPanel.panelDepth - preview.coverPivotInset - 10]} color="#83ad9e" />}
           </group>
@@ -563,18 +564,31 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
   return null;
 }
 
-function Studio() {
+// White paint needs less fill to preserve shadow detail under the riser
+// and separate vertical faces from the desktop.
+const lighting = {
+  black: {
+    ambient: 1.14, hemisphere: 1.55, key: 2.35, position: [-2.6, 4.7, 2.8] as Point,
+    rim: 1.65, front: 0.85, bounce: 0.55, radius: 6, bias: 0.016,
+  },
+  white: {
+    ambient: 0.28, hemisphere: 0.78, key: 2.6, position: [-3, 5, 1.2] as Point,
+    rim: 0.85, front: 0.38, bounce: 0.18, radius: 3, bias: 0.003,
+  },
+};
 
+function Studio({ finish }: { finish: Setup['finish'] }) {
+  const light = lighting[finish];
   return <>
-    <ambientLight intensity={1.14} />
-    <hemisphereLight args={['#ffffff', '#b1bec7', 1.55]} />
-    <directionalLight position={[-2.6, 4.7, 2.8]} intensity={2.35} castShadow
-      shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-camera-near={0.1} shadow-camera-far={10}
+    <ambientLight intensity={light.ambient} />
+    <hemisphereLight args={['#ffffff', '#b1bec7', light.hemisphere]} />
+    <directionalLight position={light.position} intensity={light.key} castShadow
+      shadow-mapSize={[1024, 1024]} shadow-radius={light.radius} shadow-camera-near={0.1} shadow-camera-far={10}
       shadow-camera-left={-2.7} shadow-camera-right={2.7} shadow-camera-top={2.3}
-      shadow-camera-bottom={-2.3} shadow-normalBias={0.016} />
-    <directionalLight position={[2, 2.4, -2.3]} color="#edf4ff" intensity={1.65} />
-    <directionalLight position={[3.4, 1.5, 3.4]} color="#fff6ec" intensity={0.85} />
-    <directionalLight position={[-1.4, -1.8, 1.9]} color="#e9f2ff" intensity={0.55} />
+      shadow-camera-bottom={-2.3} shadow-normalBias={light.bias} />
+    <directionalLight position={[2, 2.4, -2.3]} color="#edf4ff" intensity={light.rim} />
+    <directionalLight position={[3.4, 1.5, 3.4]} color="#fff6ec" intensity={light.front} />
+    <directionalLight position={[-1.4, -1.8, 1.9]} color="#e9f2ff" intensity={light.bounce} />
     <mesh rotation-x={-Math.PI / 2} position-y={-0.003} receiveShadow>
       <planeGeometry args={[160, 160]} />
       <shadowMaterial transparent opacity={0.22} />
@@ -589,7 +603,7 @@ export default function DeskScene(props: SceneProps) {
     <div className="camera-frame" ref={frame} aria-hidden />
     <Canvas shadows={{type:PCFShadowMap}} dpr={[1, 1.5]} camera={{ fov: 36, near: 0.02, far: 30 }}
       fallback={<div className="scene-message">3D preview requires WebGL 2. Dimensions remain available.</div>}>
-      <Studio />
+      <Studio finish={props.setup.finish} />
       <Selection {...props} />
       <Desk {...props} />
       <CameraRig {...props} frame={frame} />
