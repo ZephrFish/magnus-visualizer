@@ -519,14 +519,22 @@ function CameraRig({ setup, cameraReset, onCameraChange, frame }: Pick<SceneProp
     const area = frame.current;
     if (!area || !('isPerspectiveCamera' in camera)) return;
     const { width, height } = size;
-    const w = Math.max(1, area.clientWidth);
-    const h = Math.max(1, area.clientHeight);
-    const aspect = w / h;
-    if (framedAspect.current === 0) framedAspect.current = Math.min(aspect, 1.33);
-    camera.zoom = (h / height) * Math.min(1, aspect / framedAspect.current);
-    camera.setViewOffset(width, height, (width - w) / 2 - area.offsetLeft,
-      (height - h) / 2 - area.offsetTop, width, height);
-  }, [camera, frame, size.width, size.height, cameraReset]);
+    const project = () => {
+      const w = Math.max(1, area.clientWidth);
+      const h = Math.max(1, area.clientHeight);
+      const aspect = w / h;
+      if (framedAspect.current === 0) framedAspect.current = Math.min(aspect, 1.33);
+      camera.zoom = (h / height) * Math.min(1, aspect / framedAspect.current);
+      camera.setViewOffset(width, height, (width - w) / 2 - area.offsetLeft,
+        (height - h) / 2 - area.offsetTop, width, height);
+      invalidate();
+    };
+    project();
+    // Collapsing the mobile menu changes the frame without resizing the canvas.
+    const observer = new ResizeObserver(project);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [camera, frame, size.width, size.height, cameraReset, invalidate]);
 
   // Only an explicit reset or view change reapplies the preset to the live camera.
   useLayoutEffect(() => {

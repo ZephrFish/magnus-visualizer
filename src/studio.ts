@@ -11,6 +11,12 @@ export const categories = {
 } as const;
 export type AccessoryId = keyof typeof categories;
 export type Target = Section | AccessoryId;
+export type Panel = Target | 'shop' | 'library' | 'info' | 'view' | 'share';
+
+export function togglePanel(current: Panel | undefined, requested: Panel, collapsed: boolean) {
+  return !collapsed && current === requested ? undefined : requested;
+}
+
 export const productNames: Record<string, Target> = {
   'premium-pc-mount':'pc', 'magnus-desk-riser':'riser', 'magpad-desk-mat':'mat',
   'magnetic-headphone-hanger':'hanger', 'lockable-caster':'casters', 'magnus-boom-arm':'boom',

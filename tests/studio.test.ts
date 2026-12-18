@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { togglePanel } from '../src/studio';
 import { makeLayout } from '../src/monitors';
 import type { Point } from '../src/setup';
 import { shareHash, sharedSetup } from '../src/sharing/links';
@@ -51,4 +52,11 @@ test('cloning is temporary across edits, undo and redo until explicitly saved', 
   save('My copy');
   expect(useStore.getState().retained).toBeUndefined();
   expect(useStore.getState().named.map(entry => entry.setup)).toEqual([{ ...shared, height: 910 }]);
+});
+
+test('a panel shortcut only closes a panel that is already visible', () => {
+  expect(togglePanel('view', 'view', true)).toBe('view');
+  expect(togglePanel('view', 'view', false)).toBeUndefined();
+  expect(togglePanel('desk', 'library', true)).toBe('library');
+  expect(togglePanel(undefined, 'shop', true)).toBe('shop');
 });

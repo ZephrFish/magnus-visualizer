@@ -176,6 +176,7 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .scene-message{height:100%;display:grid;place-items:center;text-align:center}
 .controls,.dock,.views,.incoming,.viewer-status:not(:empty){position:absolute;background:var(--glass);border:var(--border);box-shadow:0 12px 32px #0003;z-index:2}
 .views{right:var(--edge);top:var(--edge);height:42px;border-radius:12px;padding:0 14px}
+.sidebar-toggle{display:none}
 .dock{top:var(--edge);left:var(--edge);width:var(--rail);max-height:calc(100% - 2 * var(--edge));display:flex;flex-direction:column;gap:3px;border-radius:19px;padding:6px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 .dock button{position:relative;display:grid;justify-items:center;align-content:center;gap:5px;font-size:12px;flex:0 0 clamp(52px,8.5dvh,72px);border-radius:13px}
 .dock svg{width:24px;height:24px}
@@ -231,6 +232,9 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  .products img{height:60px}
  .products button{padding:8px}
  .views{height:34px;font-size:12px}
+ .sidebar-toggle{display:flex;right:auto;left:calc(var(--frame-left) + var(--edge));padding:0 11px;gap:6px;min-height:40px}
+ .sidebar-collapsed{--frame-left:0px;--sheet:0px}
+ .sidebar-collapsed .dock,.sidebar-collapsed .controls{display:none}
  /* Reserve the sheet in the camera projection, never in the touch surface. */
  .scene{inset:0}
  .scene canvas{touch-action:none;-webkit-user-select:none;user-select:none}

@@ -5,8 +5,8 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
-import { sections, categories, type Section, type Target, type AccessoryId } from './studio';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
+import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
 import { Component, useEffect, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -72,7 +72,8 @@ export default function App() {
   const [selectedScreen, setSelectedScreen] = useState(0);
   const [snapStatus, setSnapStatus] = useNotice(2000);
 
-  const [panel, setPanel] = useState<Target | 'shop' | 'library' | 'info' | 'view' | 'share' | undefined>('desk');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [panel, setPanel] = useState<Panel | undefined>('desk');
   const [saveRequest, setSaveRequest] = useState(0);
   const [picked, setPicked] = useState<Target>();
   const {past,future} = useHistory();
@@ -88,6 +89,7 @@ export default function App() {
       setIsolate(false);
     }
     setBrowsingLayouts(false);
+    if (next) setSidebarCollapsed(false);
     setPanel(next);
     setSaveRequest(0);
     setPicked(undefined);
@@ -468,26 +470,31 @@ export default function App() {
 
       <header className="bar">
         <h1>MAGNUS <span>Studio</span></h1>
-        <button aria-label="My setups" onClick={()=>open(panel==='library'?undefined:'library')}>My Setup <ChevronDown size={16}/></button>
+        <button aria-label="My setups" onClick={()=>open(togglePanel(panel, 'library', sidebarCollapsed))}>My Setup <ChevronDown size={16}/></button>
         <div className="grow"/>
         <button aria-label="Reset setup" title="Reset to desk and default cable accessories" onClick={resetSetup}>
           <RotateCcw/><span>Reset setup</span>
         </button>
         <button aria-label="Undo" disabled={!past.length} onClick={()=>undo()}><Undo2/></button>
         <button aria-label="Redo" disabled={!future.length} onClick={()=>undo(true)}><Redo2/></button>
-        <button aria-label="Shop this setup" title="Shop this setup" onClick={()=>open(panel==='shop'?undefined:'shop')}><ShoppingCart/><span>Shop</span></button>
+        <button aria-label="Shop this setup" title="Shop this setup" onClick={()=>open(togglePanel(panel, 'shop', sidebarCollapsed))}><ShoppingCart/><span>Shop</span></button>
         <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>{temporary ? 'Save copy' : 'Save'}</span></button>
         <button className="primary" aria-label="Share" onClick={()=>open('share')}><Upload/><span>Share</span></button>
       </header>
-      <main>
-        <button className="views" onClick={()=>open(panel==='view'?undefined:'view')}><Box/> View <ChevronDown size={15}/></button>
-        <nav className="dock" aria-label="Configuration categories">
+      <main className={sidebarCollapsed ? 'sidebar-collapsed' : undefined}>
+        <button className="views sidebar-toggle" aria-controls="categories configuration"
+          aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Show menu' : 'Hide menu'}
+          onClick={() => setSidebarCollapsed(value => !value)}>
+          {sidebarCollapsed ? <><PanelLeftOpen/> Menu</> : <PanelLeftClose/>}
+        </button>
+        <button className="views" onClick={()=>open(togglePanel(panel, 'view', sidebarCollapsed))}><Box/> View <ChevronDown size={15}/></button>
+        <nav id="categories" className="dock" aria-label="Configuration categories">
           {(Object.keys(sections) as Section[]).map(id=>{
             const [label,Icon]=sections[id];
-            return <button key={id} aria-expanded={category===id} onClick={()=>open(panel===id?undefined:id)}><Icon/>{label}</button>
+            return <button key={id} aria-expanded={category===id} onClick={()=>open(togglePanel(panel, id, sidebarCollapsed))}><Icon/>{label}</button>
           })}
         </nav>
-        <section hidden={!panel} className="controls" aria-label="Configuration">
+        <section id="configuration" hidden={!panel} className="controls" aria-label="Configuration">
           <div className="panel-title">
             {selectedAccessory && <button aria-label="Back" onClick={()=>open(category as Section)}><ChevronLeft/></button>}
             <h2>{panelTitle}</h2>
@@ -954,7 +961,7 @@ export default function App() {
               <ViewportBoundary>
                 <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
                   <DeskScene modelRef={modelRef} selection={picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
-                      if(target!==panel) open(target);
+                      if (sidebarCollapsed || target !== panel) open(target);
                       setPicked(target);
                       if (target === 'monitors') {
                         setBrowsingLayouts(false);
