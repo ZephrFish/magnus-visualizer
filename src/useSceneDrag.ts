@@ -311,7 +311,8 @@ export function useSceneDrag(
           };
         }
         if (section === 'desktop-devices' || section === 'hub' || section === 'audioInterface' || section === 'laptop') {
-          const surface = { deskId, monitors: layout, magpad, keyboard, hub, audioInterface, laptop, deviceOffset, riser };
+          const surface = { deskId, monitors: layout, magpad, keyboard, hub, audioInterface, laptop, deviceOffset, riser,
+            speakerStands, speakerModel, speakerAim, speakerPositions };
           const placed = section === 'desktop-devices' ? undefined : devicePositions(surface)[section];
           const origin = section === 'desktop-devices'
             ? keyboard && clampDeviceOffset(deskId, keyboard, deviceOffset, surface)

@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
 import { deskIds, getDesk } from '../src/catalog';
+import { tabletopSpeakerBounds } from '../src/contact';
 import { clampDeviceOffset, desktopDevicePlacement } from '../src/desktopDevices';
 import { deskGeometry } from '../src/geometry';
 import { headOffset, makeLayout, screenRig, screenSize } from '../src/monitors';
 import { riserSpec } from '../src/riser';
-import { deskLaptops, verticalStand } from '../src/tabletopLaptop';
+import { deskLaptops, laptopFootprint, verticalStand } from '../src/tabletopLaptop';
 import { defaultSetup, parseSetup, type Setup } from '../src/setup';
 import { shareHash, sharedSetup } from '../src/sharing/links';
-import { surfaceBounds } from '../src/surfacePlacement';
+import { overlaps, surfaceBounds } from '../src/surfacePlacement';
 import { devicePositions, footprint, keyboardFits, moveTableDevice, tabletop } from '../src/tabletop';
 
 const riser = { id: riserSpec.id, x: 0 };
@@ -141,3 +142,41 @@ it.each(['macbook14', 'macbook16'] as const)('shares and places the %s in a fron
   expect(parseSetup({ ...setup, version: 24 }).laptop).toBeUndefined();
   expect(() => parseSetup({ ...setup, laptop: { model, vertical: 'yes' } })).toThrow(/device/);
 });
+
+it('resolves a laptop clipping an angled speaker as a default or dragged desktop placement', () => {
+  const setup: Setup = { ...defaultSetup, speakerStands: true, speakerModel: 'mr3',
+    speakerAim: [{ yaw: 20, tilt: 0 }, { yaw: -20, tilt: -10 }], laptop: { model: 'macbook16' } };
+  const withoutSpeakers = devicePositions({ ...setup, speakerStands: undefined }).laptop!;
+  const placed = devicePositions(setup).laptop!;
+  const moved = moveTableDevice(setup, 'laptop', withoutSpeakers.position)!;
+  const footprint = laptopFootprintFor(setup);
+  const boxes = tabletopSpeakerBounds(setup, placed.y, placed.y + footprint.height);
+  expect(boxes.some(box => overlaps(box, laptopArea(withoutSpeakers.position, footprint)))).toBe(true);
+  for (const { position } of [placed, moved]) {
+    expect(boxes.some(box => overlaps(box, laptopArea(position, footprint)))).toBe(false);
+  }
+});
+
+it('keeps the tall laptop clear of an inward-angled speaker on the riser', () => {
+  const setup: Setup = { ...defaultSetup, riser, speakerStands: true, speakerModel: 'mr3',
+    speakerPositions: [-490, 490], speakerAim: [{ yaw: 40, tilt: 0 }, { yaw: -40, tilt: 0 }],
+    laptop: { model: 'macbook16' } };
+  const shelf = surfaceBounds(setup, 'riser')!;
+  const aim: [number, number] = [shelf.right - 55, (shelf.back + shelf.front) / 2];
+  const clear = moveTableDevice({ ...setup, speakerStands: undefined }, 'laptop', [300, 170], aim)!;
+  const move = moveTableDevice(setup, 'laptop', [300, 170], aim)!;
+  expect(move.surface).toBe('riser');
+  expect(move.position).not.toEqual(clear.position);
+  const placed = devicePositions({ ...setup, laptop: { model: 'macbook16', ...move } }).laptop!;
+  const footprint = laptopFootprintFor(setup);
+  const boxes = tabletopSpeakerBounds(setup, placed.y, placed.y + footprint.height);
+  expect(boxes.some(box => overlaps(box, laptopArea(placed.position, footprint)))).toBe(false);
+});
+
+function laptopArea([x, z]: [number, number], f: ReturnType<typeof laptopFootprintFor>) {
+  return { left: x - f.left, right: x + f.right, back: z - f.back, front: z + f.front };
+}
+
+function laptopFootprintFor(setup: Setup) {
+  return laptopFootprint(setup.laptop!.model);
+}

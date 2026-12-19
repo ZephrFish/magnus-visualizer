@@ -1,4 +1,5 @@
 import { getDesk } from './catalog';
+import { tabletopSpeakerBounds } from './contact';
 import { clampDeviceOffset, desktopDevicePlacement, keyboardFootprint, type DeviceOffset } from './desktopDevices';
 import { deskGeometry } from './geometry';
 import { nearestPosition, overlaps, surfaceHeight, surfaceBounds, type DeviceSurface, type Rect } from './surfacePlacement';
@@ -62,7 +63,7 @@ export const tabletop = {
 
 export type DeviceKind = keyof typeof tabletop;
 export type TableDevice<K extends DeviceKind> = { model: keyof (typeof tabletop)[K]; position?: DeviceOffset; surface?: 'riser' };
-type Surface = Pick<Setup, DeviceKind | 'deskId' | 'riser' | 'keyboard' | 'deviceOffset' | 'monitors' | 'magpad'>;
+type Surface = Pick<Setup, DeviceKind | 'deskId' | 'riser' | 'keyboard' | 'deviceOffset' | 'monitors' | 'magpad' | 'speakerStands' | 'speakerModel' | 'speakerAim' | 'speakerPositions'>;
 
 export function parseDevice<K extends DeviceKind>(kind: K, input: unknown): TableDevice<K> | undefined {
   if (input === undefined) return;
@@ -146,7 +147,9 @@ function place(
   s: Surface, kind: DeviceKind, target: DeviceOffset, surface: DeviceSurface,
   positions: Partial<Record<DeviceKind, Placement>>,
 ): Placement | undefined {
-  const occupied: Rect[] = [];
+  const y = surfaceHeight(s, surface);
+  const size = footprint(s, kind)!;
+  const occupied = kind === 'laptop' ? tabletopSpeakerBounds(s, y, y + size.height) : [];
   const keys = surface === 'desk' && keyboardArea(s);
   if (keys) occupied.push(keys);
   for (const other of kinds) {
@@ -155,8 +158,8 @@ function place(
     const rect = occupiedArea(s, kind, other, placement, surface);
     if (rect) occupied.push(rect);
   }
-  const position = nearestPosition(s, footprint(s, kind)!, target, occupied, surface);
-  if (position) return { position, surface, y: surfaceHeight(s, surface) };
+  const position = nearestPosition(s, size, target, occupied, surface);
+  if (position) return { position, surface, y };
 }
 
 function shelfCenter(s: Surface): DeviceOffset | undefined {

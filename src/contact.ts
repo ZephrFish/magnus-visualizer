@@ -300,7 +300,9 @@ function boomBodies(model: Model) {
   return bodies;
 }
 
-function speakerBodies(model: Model) {
+type SpeakerGeometry = Pick<Model, 'deskId' | 'monitors' | 'riser' | 'speakerStands' | 'speakerModel' | 'speakerAim' | 'speakerPositions'>;
+
+function speakerBodies(model: SpeakerGeometry) {
   if (!model.speakerStands) return [];
   const platformY = speakerSpec.height - getDesk(model.deskId).thickness - 9;
   return speakerMounts(model).flatMap(({ x, z }, index) => {
@@ -316,6 +318,15 @@ function speakerBodies(model: Model) {
       box(name, 'accessory', size, new Vector3(...at).applyEuler(rotation).add(pivot), axes),
     ];
   });
+}
+
+export function tabletopSpeakerBounds(model: SpeakerGeometry, bottom: number, top: number) {
+  return speakerBodies(model)
+    .filter(({ center, bounds }) => center.y - bounds.y < top && center.y + bounds.y > bottom)
+    .map(({ center, bounds }) => ({
+      left: center.x - bounds.x, right: center.x + bounds.x,
+      back: center.z - bounds.z, front: center.z + bounds.z,
+    }));
 }
 
 function checks(a: Body, b: Body) {
