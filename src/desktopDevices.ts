@@ -1,7 +1,6 @@
 import { deskGeometry } from './geometry';
-import type { DeskId } from './catalog';
-import { nearestPosition } from './surfacePlacement';
-import type { Setup } from './setup';
+import { getDesk, type DeskId } from './catalog';
+import { riserGeometry, type Riser } from './riser';
 
 export const keyboards = {
   q4: { name: 'Keychron Q4 · 60%', width: 303, depth: 121, height: 20, angle: 6.5,
@@ -92,28 +91,30 @@ export function keyboardLayout(id: KeyboardId) {
   return { keys, knob };
 }
 
-const mouseCenter = (keyboard: KeyboardId) => keyboards[keyboard].width / 2 + 125;
-
 export function desktopDevicePlacement(deskId: DeskId, keyboard: KeyboardId) {
   const { front } = deskGeometry(deskId, 0);
-  return { z: front - 130, mouseX: mouseCenter(keyboard) };
-}
-
-export function keyboardFootprint(keyboard: KeyboardId) {
-  const { width, depth, height, angle } = keyboards[keyboard];
-  const mouseX = mouseCenter(keyboard);
-  const mx = (mouseSpec.width * Math.cos(mouseAngle) + mouseSpec.depth * Math.sin(mouseAngle)) / 2;
-  const mz = (mouseSpec.depth * Math.cos(mouseAngle) + mouseSpec.width * Math.sin(mouseAngle)) / 2;
-  return {
-    left: width / 2, right: mouseX + mx,
-    back: Math.max(depth / 2, mz - mouseZ), front: Math.max(depth / 2, mouseZ + mz),
-    height: Math.max(mouseSpec.height, height + depth * Math.tan(angle * Math.PI / 180) + 12),
-  };
+  return { z: front - 130, mouseX: keyboards[keyboard].width / 2 + 125 };
 }
 
 export function clampDeviceOffset(deskId: DeskId, keyboard: KeyboardId,
-  offset: DeviceOffset = [0, 0], surface: Partial<Pick<Setup, 'monitors' | 'riser' | 'magpad'>> = {}): DeviceOffset {
-  const { z } = desktopDevicePlacement(deskId, keyboard);
-  const point = nearestPosition({ deskId, ...surface }, keyboardFootprint(keyboard), [offset[0], z + offset[1]]);
-  return point ? [point[0], point[1] - z] : [0, 0];
+  offset: DeviceOffset = [0, 0], riser?: Riser): DeviceOffset {
+  const { split, front } = deskGeometry(deskId, 0);
+  const { z, mouseX } = desktopDevicePlacement(deskId, keyboard);
+  const halfWidth = keyboards[keyboard].width / 2;
+  const halfDepth = keyboards[keyboard].depth / 2;
+  const mouseHalfWidth = (mouseSpec.width * Math.cos(mouseAngle) + mouseSpec.depth * Math.sin(mouseAngle)) / 2;
+  const mouseHalfDepth = (mouseSpec.depth * Math.cos(mouseAngle) + mouseSpec.width * Math.sin(mouseAngle)) / 2;
+  const left = -halfWidth;
+  const right = mouseX + mouseHalfWidth;
+  const back = Math.min(-halfDepth, mouseZ - mouseHalfDepth);
+  const forward = Math.max(halfDepth, mouseZ + mouseHalfDepth);
+  const halfDesk = getDesk(deskId).width / 2;
+  const margin = 8;
+  const column = riser && riserGeometry(deskId, riser.x).clamps[0].column;
+  const rearLimit = column ? column.at[2] + column.size[2] / 2 : split;
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  return [
+    clamp(offset[0], -halfDesk + margin - left, halfDesk - margin - right),
+    clamp(offset[1], rearLimit + margin - z - back, front - margin - z - forward),
+  ];
 }

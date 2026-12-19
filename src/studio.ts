@@ -22,6 +22,5 @@ export const productNames: Record<string, Target> = {
   'magnetic-headphone-hanger':'hanger', 'lockable-caster':'casters', 'magnus-boom-arm':'boom',
   'magnus-speaker-stand':'speakers', 'ergoarch-monitor-light-bar':'ergo', magrgb:'rgb',
   'magnetic-ethernet-cable-extender':'ethernet', 'magnetic-cable-anchor':'cables', 'power-strip':'cables', 'magnetic-leg-cable-sheath':'cables',
-  hub:'peripherals', charger:'peripherals', audioInterface:'audio',
   'webcam':'ergo', 'monitor-mounts':'monitors', 'keychron-keyboard':'peripherals','logitech-g-pro-x-superlight-2':'peripherals',
 };

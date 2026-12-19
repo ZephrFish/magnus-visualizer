@@ -1,5 +1,5 @@
 import { ergoArchGeometry, ergoArchSpec } from './ergoArch';
-import { type Monitor } from './monitors';
+import { curveDepth, headOffset, type Monitor } from './monitors';
 import type { Point } from './setup';
 
 // Logitech setup guides, dimensions incl. clip (mm), mass (g), captive lead (mm).
@@ -28,9 +28,11 @@ export const adapter = { limit: 165, width: 52, depth: 18, rise: 22 };
 export function webcamFit(screen: Monitor, id: WebcamId, lightHeight: number) {
   const spec = webcams[id];
   const light = ergoArchGeometry(screen, lightHeight).light;
+  const back = headOffset - curveDepth(screen.offsetX, screen.radius);
   const seat: Point = [0, light[1] + ergoArchSpec.diameter / 2 + adapter.rise, light[2] + adapter.depth / 2];
   const gap = adapter.depth;
   const centerY = spec.height - spec.bodyHeight / 2 - 6;
   const hinge = Math.max(gap + 6, spec.depth - spec.bodyDepth / 2 - 4);
-  return { seat, gap, centerY, hinge };
+  const outlet: Point = [0, centerY, -spec.bodyDepth / 2];
+  return { seat, gap, centerY, hinge, outlet, back };
 }
