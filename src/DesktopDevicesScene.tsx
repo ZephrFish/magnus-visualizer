@@ -6,7 +6,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clampDeviceOffset, desktopDevicePlacement, keyboardLayout, keyboards, mouseAngle, mouseSpec, mouseZ,
   type DeviceOffset, type KeyboardId } from './desktopDevices';
-import type { Riser } from './riser';
+import type { Setup } from './setup';
 import type { DeskId } from './catalog';
 import { mm } from './geometry';
 import { magpadPreview } from './magpad';
@@ -182,11 +182,11 @@ function Mouse() {
   </group>;
 }
 
-export default function DesktopDevicesScene({ deskId, keyboard, hasMat, offset, riser }: {
-  deskId: DeskId; keyboard: KeyboardId; hasMat: boolean; offset?: DeviceOffset; riser?: Riser;
+export default function DesktopDevicesScene({ deskId, keyboard, hasMat, offset, surface }: {
+  deskId: DeskId; keyboard: KeyboardId; hasMat: boolean; offset?: DeviceOffset; surface: Pick<Setup, 'monitors' | 'magpad' | 'riser'>;
 }) {
   const { z, mouseX } = desktopDevicePlacement(deskId, keyboard);
-  const [x, dz] = clampDeviceOffset(deskId, keyboard, offset, riser);
+  const [x, dz] = clampDeviceOffset(deskId, keyboard, offset, surface);
   return <group position={[mm(x), mm(hasMat ? magpadPreview.thickness : 0), mm(z + dz)]}
     userData={{ dragSection: 'desktop-devices' }}>
     <Keyboard key={keyboard} id={keyboard} />

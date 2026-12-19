@@ -1,13 +1,14 @@
-import { Cable, Headphones, Keyboard, Layers, Monitor, Sun, Table2 } from 'lucide-react';
+import { Cable, Keyboard, Layers, Monitor, Sun, Table2 } from 'lucide-react';
 
 export const sections = {
   desk: ['Desk', Table2], monitors: ['Monitors', Monitor], accessories: ['Accessories', Layers],
-  peripherals: ['Devices', Keyboard], audio: ['Audio', Headphones], lighting: ['Lighting', Sun], cables: ['Cables', Cable],
+  peripherals: ['Peripherals', Keyboard], lighting: ['Lighting', Sun], cables: ['Cables', Cable],
 } as const;
 export type Section = keyof typeof sections;
 export const categories = {
   riser:'accessories', mat:'accessories', pc:'accessories', hanger:'accessories', casters:'accessories',
-  ethernet:'accessories', boom:'audio', speakers:'audio', ergo:'lighting', rgb:'lighting',
+  keyboardMouse:'peripherals', hub:'peripherals', audioInterface:'peripherals',
+  ethernet:'accessories', boom:'accessories', speakers:'accessories', ergo:'lighting', rgb:'lighting',
 } as const;
 export type AccessoryId = keyof typeof categories;
 export type Target = Section | AccessoryId;
@@ -22,5 +23,6 @@ export const productNames: Record<string, Target> = {
   'magnetic-headphone-hanger':'hanger', 'lockable-caster':'casters', 'magnus-boom-arm':'boom',
   'magnus-speaker-stand':'speakers', 'ergoarch-monitor-light-bar':'ergo', magrgb:'rgb',
   'magnetic-ethernet-cable-extender':'ethernet', 'magnetic-cable-anchor':'cables', 'power-strip':'cables', 'magnetic-leg-cable-sheath':'cables',
-  'webcam':'ergo', 'monitor-mounts':'monitors', 'keychron-keyboard':'peripherals','logitech-g-pro-x-superlight-2':'peripherals',
+  hub:'hub', audioInterface:'audioInterface',
+  'webcam':'ergo', 'monitor-mounts':'monitors', 'keychron-keyboard':'keyboardMouse','logitech-g-pro-x-superlight-2':'keyboardMouse',
 };

@@ -151,7 +151,7 @@ function deskBodies({ deskId, height, cover, ethernet }: Model) {
   return bodies;
 }
 
-function displayBodies(model: Model): Body[] {
+function displayBodies(model: Pick<Model, 'deskId' | 'monitors' | 'riser'>): Body[] {
   const bodies: Body[] = [];
   const clamps = new Set<string>();
 
@@ -235,6 +235,31 @@ function displayBodies(model: Model): Body[] {
     }
   }
   return bodies;
+}
+
+// Split long, angled parts before projecting onto the desk. A single bounding
+// box would block the space below the high end of an arm or behind a turned screen.
+export function tabletopDisplayBounds(model: Pick<Model, 'deskId' | 'monitors' | 'riser'>, top: number, bottom = 0) {
+  const result: { center: Vector3; bounds: Vector3 }[] = [];
+  for (const body of displayBodies(model)) {
+    const { center, bounds, half, axes } = body;
+    if (center.y + bounds.y <= bottom || center.y - bounds.y >= top) continue;
+    const axis = body.kind === 'arm' ? 1 : 0;
+    const direction = axes[axis];
+    const length = 2 * half[axis];
+    const steps = Math.ceil(length / 30);
+    if (steps <= 1 || Math.abs(direction.x) === 1 || Math.abs(direction.z) === 1) {
+      result.push({ center, bounds });
+      continue;
+    }
+    const inset = half[axis] - length / (2 * steps);
+    const extent = bounds.clone().sub(new Vector3(Math.abs(direction.x), Math.abs(direction.y), Math.abs(direction.z)).multiplyScalar(inset));
+    for (let i = 0; i < steps; i++) {
+      const point = center.clone().addScaledVector(direction, i * length / steps - inset);
+      if (point.y - extent.y < top && point.y + extent.y > bottom) result.push({ center: point, bounds: extent });
+    }
+  }
+  return result;
 }
 
 function boomBodies(model: Model) {

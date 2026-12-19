@@ -10,6 +10,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { finishes, getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, integratedOutletFace, legGeometry, mm, preview, sideFrameGeometry, trayGeometry } from './geometry';
 import { type CameraPose, type Point, type Setup, type View } from './setup';
+import TabletopScene from './TabletopScene';
+import TabletopCables from './TabletopCables';
 import MonitorScene from './MonitorScene';
 import MonitorCableScene from './MonitorCableScene';
 import PowerStripScene from './PowerStripScene';
@@ -249,8 +251,9 @@ function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, mon
             </group>
             {setup.magpad && !showJaws && <MagpadScene deskId={setup.deskId}
               design={magpadDesign(setup.deskId, setup.finish, setup.magpad)} />}
+            {!showJaws && (setup.hub || setup.audioInterface) && <TabletopScene setup={setup}/>}
             {!showJaws && setup.keyboard && <DesktopDevicesScene deskId={setup.deskId}
-              keyboard={setup.keyboard} hasMat={!!setup.magpad} offset={setup.deviceOffset} riser={setup.riser} />}
+              keyboard={setup.keyboard} hasMat={!!setup.magpad} offset={setup.deviceOffset} surface={setup} />}
             <Box size={[desk.width - 82, 25, 145]} at={[0, -32.5, frameZ]} color={colors.frame} />
             <Box size={[244, 2, 111]} at={[0, -45.8, frameZ]} color={colors.frame} />
             <Box size={[158, 21, 73]} at={[0, -57, frameZ]} color="#2c3132" />
@@ -292,6 +295,7 @@ function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, mon
             cutaway={showJaws} highlighted={hover?.section === 'riser'} />}
           {includesPowerStrip(setup) && <PowerStripScene deskId={setup.deskId} />}
           {!isolate && setup.boomArm && <BoomArmScene setup={setup} />}
+          {(setup.hub || setup.audioInterface) && <TabletopCables setup={setup} trayOnly={isolate || showJaws} />}
           {setup.speakerStands && <SpeakerCableScene setup={setup} trayOnly={isolate} />}
           {!isolate && setup.speakerStands && <SpeakerMountScene setup={setup} />}
           {setup.magrgb && <MagrgbScene lid={renderedLidAngle} deskId={setup.deskId} mode={setup.magrgb} outlet={rgbOutlet(setup)} />}

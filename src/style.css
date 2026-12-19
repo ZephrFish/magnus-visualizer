@@ -192,7 +192,9 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 }
 .products,.views-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .products button{position:relative;border:var(--border);border-radius:13px;background:linear-gradient(145deg,#25262b,#191a1e);text-align:left;padding:13px 11px;display:flex;flex-direction:column;font-size:13px;font-weight:500;gap:4px}
-.products img{width:100%;height:clamp(70px,11vh,124px);object-fit:contain;filter:drop-shadow(0 5px 4px #0007);margin-bottom:5px}
+.products img,.product-illustration{width:100%;height:clamp(70px,11vh,124px);object-fit:contain;filter:drop-shadow(0 5px 4px #0007);margin-bottom:5px}
+.product-illustration{display:grid;place-items:center;color:#aebed2}
+.products .product-illustration svg{position:static;width:44px;height:44px;stroke-width:1.4}
 .products button:hover{border-color:#828792}
 .products button[aria-pressed=true]{border-color:#297bff;box-shadow:inset 0 0 0 1px #297bff}
 .products small{color:var(--soft);font-weight:400}
@@ -223,13 +225,13 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  .bar .save svg{display:block}
  .bar button span{display:none}
  .dock{padding:3px;gap:1px;border-radius:15px;max-height:calc(100% - var(--sheet) - 3 * var(--edge))}
- .dock button{flex-basis:clamp(44px,calc((100dvh - var(--bar) - var(--sheet) - 46px) / 7),54px);font-size:10px;gap:3px}
+ .dock button{flex-basis:clamp(44px,calc((100dvh - var(--bar) - var(--sheet) - 46px) / 6),54px);font-size:10px;gap:3px}
  .dock [aria-expanded=true]::after{left:-3px}
  .dock svg{width:20px;height:20px}
  .controls{top:auto;bottom:var(--edge);left:var(--edge);width:auto;right:var(--edge);max-height:var(--sheet)}
  .panel-title{padding:4px 8px 4px 14px}
  .panel-title h2{font-size:16px}
- .products img{height:60px}
+ .products img,.product-illustration{height:60px}
  .products button{padding:8px}
  .views{height:34px;font-size:12px}
  .sidebar-toggle{display:flex;right:auto;left:calc(var(--frame-left) + var(--edge));padding:0 11px;gap:6px;min-height:40px}

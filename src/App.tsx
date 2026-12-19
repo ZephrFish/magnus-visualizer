@@ -1,3 +1,5 @@
+import { tabletop } from './tabletop';
+import { addPeripheral, PeripheralDetails, peripheralLabels } from './panels/PeripheralDetails';
 import { adapter, webcams } from './webcams';
 import { WebcamPicker } from './panels/WebcamPicker';
 import { useNotice } from './useNotice';
@@ -7,7 +9,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Maximize, Redo2, RotateCcw, Undo2, Upload, X, Save } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Keyboard, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
 import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -27,7 +29,7 @@ import { hasCables, powerStripSpec, rgbOutlet } from './powerStrip';
 import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
-import { keyboardIds, keyboards, mouseSpec } from './desktopDevices';
+import { keyboards, mouseSpec } from './desktopDevices';
 import { boomRearSlots, boomSpec, defaultBoomPose, speakers, type SpeakerModel, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
 import { riserPlacement, riserSpec } from './riser';
 import { fitOnInstalledRiser, fitRiser } from './riserFit';
@@ -55,6 +57,8 @@ class ViewportBoundary extends Component<{ children: ReactNode }, { failed: bool
 const viewLabels: Record<View, string> = {
   perspective: 'Perspective', front: 'Front', rear: 'Rear', top: 'Top', tray: 'Tray', mount: 'Clamps',
 };
+
+const peripheralIcons = { keyboardMouse: Keyboard, hub: Usb, audioInterface: SlidersHorizontal } as const;
 
 const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
@@ -146,7 +150,10 @@ export default function App() {
     [deskId, monitors, riser, active.speakerPositions]);
   const rearBoomFits = useMemo(() => boomRearSlots({ deskId, monitors, riser, speakerStands: active.speakerStands, speakerPositions: active.speakerPositions }).length > 0,
     [deskId, monitors, riser, active.speakerStands, active.speakerPositions]);
-  const accessories: { id: AccessoryId; label: string; installed: boolean; available: boolean }[] = [
+  const accessories: { id: AccessoryId; label: string; installed: boolean; available: boolean; icon?: typeof Keyboard }[] = [
+    { id: 'keyboardMouse', label: peripheralLabels.keyboardMouse, installed: !!active.keyboard, available: true, icon: peripheralIcons.keyboardMouse },
+    { id: 'hub', label: peripheralLabels.hub, installed: !!active.hub, available: true, icon: peripheralIcons.hub },
+    { id: 'audioInterface', label: peripheralLabels.audioInterface, installed: !!active.audioInterface, available: true, icon: peripheralIcons.audioInterface },
     { id: 'riser', label: 'Desk riser', installed: !!riser, available: true },
     { id: 'mat', label: 'MAGPAD', installed: !!magpad, available: true },
     { id: 'pc', label: 'PC mount', installed: !!pcMount, available: true },
@@ -169,6 +176,8 @@ export default function App() {
     hanger:()=>changeHanger(defaultHanger), casters:()=>changeCasters({locked:true}), ethernet:()=>changeEthernet('right'),
     boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchOff:undefined,ergoArchHeight:undefined}),
     rgb:()=>change({magrgb:'purple'}),
+    keyboardMouse:()=>change(addPeripheral('keyboardMouse')), hub:()=>change(addPeripheral('hub')),
+    audioInterface:()=>change(addPeripheral('audioInterface')),
   };
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
   const { boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions } = active;
@@ -266,7 +275,11 @@ export default function App() {
     if (current.riser) {
       const monitors = changeMountSurface(current.monitors, undefined);
       const hit = checkChange(current, { ...current, monitors, riser: undefined });
-      if (!hit) change({ riser: undefined, monitors });
+      if (!hit) change({
+        riser: undefined, monitors,
+        ...(current.hub?.surface === 'riser' && { hub: { model: current.hub.model } }),
+        ...(current.audioInterface?.surface === 'riser' && { audioInterface: { model: current.audioInterface.model } }),
+      });
       reportContact(hit);
       return;
     }
@@ -423,6 +436,7 @@ export default function App() {
   const saveAdjustment = useCallback((before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => {
     const current = useStore.getState().active;
     if (current.monitors !== before.monitors || current.cover !== before.cover || current.height !== before.height ||
+        current.hub !== before.hub || current.audioInterface !== before.audioInterface ||
         current.riser !== before.riser || current.hanger !== before.hanger || current.deviceOffset !== before.deviceOffset ||
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
@@ -577,28 +591,17 @@ export default function App() {
               </div>}
               </div>}
             </div>
-            <div className="control-group accessory-control configuration-panel" {...sectionProps('peripherals')}>
-              <label className="monitor-field stacked-field"><span>Keyboard & mouse</span>
-                <select value={active.keyboard ?? ''} onChange={(event) => {
-                  const keyboard = keyboardIds.find((id) => id === event.target.value);
-                  change({ keyboard, mouse: keyboard ? true : undefined });
-                }}>
-                  <option value="">None</option>
-                  {keyboardIds.map((id) => <option key={id} value={id}>{keyboards[id].name}</option>)}
-                </select>
-              </label>
-              <p className="secondary">Each keyboard includes the {mouseSpec.name}. Drag either device to move both.</p>
-            </div>
-
-            {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
+            {(panel==='accessories'||panel==='lighting'||panel==='peripherals') &&
               <div className="products">
-                {accessories.filter(item=>categories[item.id]===panel).map(({id,label,installed,available})=>
+                {accessories.filter(item=>categories[item.id]===panel).map(({id,label,installed,available,icon: Icon})=>
                   <button key={id} onClick={()=>{open(id);if(!installed && available)add[id]()}}>
-                    <img alt="" src={'/products/'+id+'.webp'}/>{label}
+                    {Icon ? <div className="product-illustration"><Icon aria-hidden="true" /></div> : <img alt="" src={'/products/'+id+'.webp'}/>}
+                    {label}
                     {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
                   </button>)}
-              </div>
-            </>}
+              </div>}
+            {(selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface') &&
+              <PeripheralDetails id={selectedAccessory} setup={active} change={change} />}
               <div {...accessoryPanel('riser')}>
                 <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>
                 {riser && <div className="accessory-detail-options">
@@ -866,6 +869,12 @@ export default function App() {
             <summary>Monitor cable routing and sources</summary>
             <p className="secondary">The preview traces one {monitorCableSpec.diameter} mm power cable per monitor through its arm guides to an AC socket on the strip. With a PC mounted, separate display leads run through both arm guides to the graphics card. Secretlab recommends at least 1.8 m for a mounted PC, 2 m with a riser and 2.3 m for upper-row displays. Connector positions, the drop over the rear tray lip, bends and slack are estimated. <a href={monitorCableSpec.armGuide} target="_blank" rel="noreferrer">Arm routing guide</a> · <a href={monitorCableSpec.verticalGuide} target="_blank" rel="noreferrer">Vertical Stand guide</a> · <a href={monitorCableSpec.deskGuide} target="_blank" rel="noreferrer">Desk routing guide</a></p>
           </details>}
+          {[active.hub && tabletop.hub[active.hub.model],
+            active.audioInterface && tabletop.audioInterface[active.audioInterface.model]].map(item => item &&
+            <details key={item.name}>
+              <summary>{item.name}</summary>
+              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} Cable routing into the tray is simulated. <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
+            </details>)}
           {active.keyboard && <details>
             <summary>Keyboard and mouse dimensions</summary>
             {active.keyboard && <p className="secondary">{keyboards[active.keyboard].name}, {keyboards[active.keyboard].width} × {keyboards[active.keyboard].depth} mm.
@@ -886,7 +895,7 @@ export default function App() {
           {cameraSpec && <details>
             <summary>{cameraSpec.name} dimensions and sources</summary>
             <p className="secondary">{cameraSpec.width} × {cameraSpec.height} × {cameraSpec.depth} mm (W × H × D with clip), {cameraSpec.mass} g. Captive 1.5 m {cameraSpec.usb} lead. <a href={cameraSpec.source} target="_blank" rel="noreferrer">Logitech guide</a></p>
-            <p className="secondary">The <a href={ergoArchSpec.manual + '#page=5'} target="_blank" rel="noreferrer">ErgoArch adapter</a> supports up to {adapter.limit} g. Model-specific fit is unverified. Clip angles, adapter dimensions, C920s housing, port locations and cable routing are estimates. Without a PC, the USB plug rests in the tray.</p>
+            <p className="secondary">The <a href={ergoArchSpec.manual + '#page=5'} target="_blank" rel="noreferrer">ErgoArch adapter</a> supports up to {adapter.limit} g. Model-specific fit is unverified. Clip angles, adapter dimensions, C920s housing, and port locations are estimates. Webcam cable omitted.</p>
           </details>}
           {lightCompatible && active.ergoArch && <details>
             <summary>ErgoArch dimensions and sources</summary>
