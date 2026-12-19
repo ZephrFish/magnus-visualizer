@@ -52,6 +52,6 @@ describe('Desktop device previews', () => {
     expect(right + desktopDevicePlacement(id, 'q6').mouseX + mouseSpec.width / 2).toBeLessThan(600);
     expect(left - keyboards.q6.width / 2).toBe(-592);
     expect(z + front + keyboards.q6.depth / 2).toBeLessThan(350);
-    expect(clampDeviceOffset(id, 'q6', [0, -2000], { id: 'magnus-desk-riser', x: 0 })[1]).toBeGreaterThan(back);
+    expect(clampDeviceOffset(id, 'q6', [0, -2000], { riser: { id: 'magnus-desk-riser', x: 0 } })[1]).toBeGreaterThan(back);
   });
 });

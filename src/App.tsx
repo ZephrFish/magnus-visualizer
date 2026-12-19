@@ -1,3 +1,4 @@
+import { tabletop, parseDevice } from './tabletop';
 import { adapter, webcams } from './webcams';
 import { WebcamPicker } from './panels/WebcamPicker';
 import { useNotice } from './useNotice';
@@ -423,6 +424,7 @@ export default function App() {
   const saveAdjustment = useCallback((before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => {
     const current = useStore.getState().active;
     if (current.monitors !== before.monitors || current.cover !== before.cover || current.height !== before.height ||
+        current.hub !== before.hub || current.charger !== before.charger || current.audioInterface !== before.audioInterface ||
         current.riser !== before.riser || current.hanger !== before.hanger || current.deviceOffset !== before.deviceOffset ||
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
@@ -587,7 +589,23 @@ export default function App() {
                   {keyboardIds.map((id) => <option key={id} value={id}>{keyboards[id].name}</option>)}
                 </select>
               </label>
-              <p className="secondary">Each keyboard includes the {mouseSpec.name}. Drag either device to move both.</p>
+              <label className="monitor-field stacked-field"><span>Wireless charging stand</span>
+                <select value={active.charger?.model ?? ''} onChange={({ target }) => change({
+                  charger: target.value ? parseDevice('charger', { model: target.value, position: active.charger?.position }) : undefined
+                })}>
+                  <option value="">None</option>
+                  {Object.entries(tabletop.charger).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+                </select>
+              </label>
+              <label className="monitor-field stacked-field"><span>Thunderbolt hub or dock</span>
+                <select value={active.hub?.model ?? ''} onChange={({ target }) => change({
+                  hub: target.value ? parseDevice('hub', { model: target.value, position: active.hub?.position }) : undefined
+                })}>
+                  <option value="">None</option>
+                  {Object.entries(tabletop.hub).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+                </select>
+              </label>
+              <p className="secondary">Drag devices to move them. The keyboard and {mouseSpec.name} move together.</p>
             </div>
 
             {(panel==='accessories'||panel==='lighting'||panel==='audio') && <>
@@ -598,6 +616,14 @@ export default function App() {
                     {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
                   </button>)}
               </div>
+              {panel === 'audio' && <label className="monitor-field stacked-field"><span>Audio interface</span>
+                <select value={active.audioInterface?.model ?? ''} onChange={({ target }) => change({
+                  audioInterface: target.value ? parseDevice('audioInterface', { model: target.value, position: active.audioInterface?.position }) : undefined
+                })}>
+                  <option value="">None</option>
+                  {Object.entries(tabletop.audioInterface).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+                </select>
+              </label>}
             </>}
               <div {...accessoryPanel('riser')}>
                 <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>
@@ -866,6 +892,13 @@ export default function App() {
             <summary>Monitor cable routing and sources</summary>
             <p className="secondary">The preview traces one {monitorCableSpec.diameter} mm power cable per monitor through its arm guides to an AC socket on the strip. With a PC mounted, separate display leads run through both arm guides to the graphics card. Secretlab recommends at least 1.8 m for a mounted PC, 2 m with a riser and 2.3 m for upper-row displays. Connector positions, the drop over the rear tray lip, bends and slack are estimated. <a href={monitorCableSpec.armGuide} target="_blank" rel="noreferrer">Arm routing guide</a> · <a href={monitorCableSpec.verticalGuide} target="_blank" rel="noreferrer">Vertical Stand guide</a> · <a href={monitorCableSpec.deskGuide} target="_blank" rel="noreferrer">Desk routing guide</a></p>
           </details>}
+          {[active.hub && tabletop.hub[active.hub.model],
+            active.charger && tabletop.charger[active.charger.model],
+            active.audioInterface && tabletop.audioInterface[active.audioInterface.model]].map(item => item &&
+            <details key={item.name}>
+              <summary>{item.name}</summary>
+              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
+            </details>)}
           {active.keyboard && <details>
             <summary>Keyboard and mouse dimensions</summary>
             {active.keyboard && <p className="secondary">{keyboards[active.keyboard].name}, {keyboards[active.keyboard].width} × {keyboards[active.keyboard].depth} mm.
@@ -886,7 +919,7 @@ export default function App() {
           {cameraSpec && <details>
             <summary>{cameraSpec.name} dimensions and sources</summary>
             <p className="secondary">{cameraSpec.width} × {cameraSpec.height} × {cameraSpec.depth} mm (W × H × D with clip), {cameraSpec.mass} g. Captive 1.5 m {cameraSpec.usb} lead. <a href={cameraSpec.source} target="_blank" rel="noreferrer">Logitech guide</a></p>
-            <p className="secondary">The <a href={ergoArchSpec.manual + '#page=5'} target="_blank" rel="noreferrer">ErgoArch adapter</a> supports up to {adapter.limit} g. Model-specific fit is unverified. Clip angles, adapter dimensions, C920s housing, port locations and cable routing are estimates. Without a PC, the USB plug rests in the tray.</p>
+            <p className="secondary">The <a href={ergoArchSpec.manual + '#page=5'} target="_blank" rel="noreferrer">ErgoArch adapter</a> supports up to {adapter.limit} g. Model-specific fit is unverified. Clip angles, adapter dimensions, C920s housing, and port locations are estimates. Webcam cable omitted.</p>
           </details>}
           {lightCompatible && active.ergoArch && <details>
             <summary>ErgoArch dimensions and sources</summary>

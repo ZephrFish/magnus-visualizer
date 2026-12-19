@@ -1,4 +1,3 @@
-import { webcamCable } from './webcamCable';
 import { cableThemes } from './cableThemes';
 import { ergoArchScreenIndex, ergoMount } from './ergoArch';
 import { Vector3 } from 'three';
@@ -46,10 +45,6 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
     return monitors.screens.map((screen, index) =>
       monitorCableRoute(monitors, index, deskId, riser, strip, !screen.laptop && remaining-- > 0));
   }, [deskId, monitors, riser, anchorCount, strip]);
-  const camera = useMemo(() => webcamCable(setup), [setup]);
-  const plug = camera?.inside.at(-1);
-  const previous = camera?.inside.at(-2);
-  const direction = plug && previous && plug.clone().sub(previous).normalize();
   const lightIndex = setup.ergoArch
     ? ergoArchScreenIndex(monitors.screens, monitors.screens.map((_, index) => screenRig(monitors, index, deskId, riser)))
     : -1;
@@ -84,14 +79,6 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
     lightPath.push(...trayLead(deskId, lightRoute.trayPoints[0].clone().add(new Vector3(lightOffset, 0, 0)), strip.usbC, 6));
   }
   return <group name="monitor-cable-routing">
-    {camera && plug && direction && <group name="webcam-usb">
-      <CableTube path={trayOnly ? camera.inside : camera.path} radius={1.65} color="#232428"/>
-      <mesh position={plug.clone().addScaledVector(direction,-10).multiplyScalar(mm(1)).toArray()}
-        rotation-y={Math.atan2(direction.x,direction.z)} castShadow>
-        <boxGeometry args={[mm(setup.webcam === 'brio500' ? 11 : 16), mm(7), mm(20)]}/>
-        <meshStandardMaterial color="#353639"/>
-      </mesh>
-    </group>}
     {lightRoute && <CablePlug socket={strip.usbC} usb />}
     {lightRoute && <CableTube path={lightPath} radius={1.45} color="#252729" />}
     {routes.map((route, index) => route && <Cable key={index} route={route} accent={accents[index % accents.length]} kitFinish={kitFinish} trayOnly={trayOnly || hideDisplays} />)}

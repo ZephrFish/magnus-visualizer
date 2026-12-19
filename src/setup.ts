@@ -1,3 +1,4 @@
+import { parseDevice, type TableDevice } from './tabletop';
 import { isWebcam, type WebcamId } from './webcams';
 import { themeFor, type CableThemeId } from './cableThemes';
 import { defaultCableBundle, type CableBundle } from './cableKit';
@@ -18,7 +19,7 @@ import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevice
 
 import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 23;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
 export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
@@ -56,6 +57,9 @@ export interface Setup {
   cableKit?: Finish | 'auto';
   cableBundle?: CableBundle;
   cableTheme?: CableThemeId;
+  hub?: TableDevice<'hub'>;
+  charger?: TableDevice<'charger'>;
+  audioInterface?: TableDevice<'audioInterface'>;
   keyboard?: KeyboardId;
   mouse?: true;
   deviceOffset?: DeviceOffset;
@@ -227,6 +231,9 @@ export function parseSetup(value: unknown): Setup {
   if (cableTheme !== undefined && (!cableKit || !themeFor(cableTheme, cableBundle ?? defaultCableBundle(deskId)))) {
     throw new Error('Invalid theme for this cable bundle.');
   }
+  const hub = value.version >= 23 ? parseDevice('hub', value.hub) : undefined;
+  const charger = value.version >= 22 ? parseDevice('charger', value.charger) : undefined;
+  const audioInterface = value.version >= 22 ? parseDevice('audioInterface', value.audioInterface) : undefined;
   const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
   const keyboard = keyboardIds.find((id) => id === keyboardValue);
   if (keyboardValue !== undefined && !keyboard) throw new Error('This setup contains an invalid keyboard.');
@@ -304,6 +311,9 @@ export function parseSetup(value: unknown): Setup {
     ...(cableKit && cableBundle && { cableBundle }),
     // Older setups allowed either device alone. Keep the existing size, or pair a lone mouse with the 75% model.
     ...((keyboard || mouse) && { keyboard: keyboard ?? 'q1', mouse: true as const }),
+    ...(hub && { hub }),
+    ...(charger && { charger }),
+    ...(audioInterface && { audioInterface }),
     ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
     ...(boomArm && { boomArm }),
     ...(boomArm && micModel && { micModel: micModel as MicModel }),
