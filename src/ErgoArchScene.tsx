@@ -1,7 +1,6 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { useEffect, useMemo } from 'react';
-import { Euler, Object3D, Quaternion, Vector3 } from 'three';
-import { headRotation } from './contact';
+import { Quaternion, Vector3 } from 'three';
 import { mm } from './geometry';
 import { ergoArchGeometry, ergoArchSpec, ergoMount } from './ergoArch';
 import type { Monitor } from './monitors';
@@ -49,14 +48,11 @@ function Link({ from, to, width, index, highlighted }: { from: Point; to: Point;
   </mesh>;
 }
 
-export default function ErgoArchScene({ screen, on, heightOffset, index, highlighted }: {
-  screen: Monitor; on: boolean; heightOffset: number; index: number; highlighted: boolean;
+export default function ErgoArchScene({ screen, heightOffset, index, highlighted }: {
+  screen: Monitor; heightOffset: number; index: number; highlighted: boolean;
 }) {
   const { lower, knee, light } = ergoArchGeometry(screen, heightOffset);
   const { length, diameter } = ergoArchSpec;
-  const target = useMemo(() => new Object3D(), []);
-  const inverse = new Quaternion().setFromEuler(new Euler(...headRotation(screen.pose))).invert();
-  const aim = new Vector3(0, -0.65, 0.34).applyQuaternion(inverse).toArray();
   return <group name="ergoarch-monitor-light-bar">
     <MagneticConnector />
     <Link from={lower} to={knee} width={36} index={index} highlighted={highlighted} />
@@ -77,14 +73,8 @@ export default function ErgoArchScene({ screen, on, heightOffset, index, highlig
       </mesh>
       <mesh position={[0, mm(-10), 0]} raycast={() => null}>
         <boxGeometry args={position([length - 20, 2, 9])} />
-        <meshStandardMaterial color={on ? '#f0dfbf' : '#77736b'} emissive="#ffe0af" emissiveIntensity={on ? 0.65 : 0} />
+        <meshStandardMaterial color="#77736b" />
       </mesh>
-      {on && <>
-        <primitive object={target} position={aim} />
-        <spotLight position={[0, mm(-16), 0]} target={target} color="#ffe3bc"
-          intensity={17} angle={0.54} penumbra={0.83} distance={1.55} decay={2}
-          castShadow shadow-mapSize={[768, 768]} shadow-camera-near={0.025} shadow-normalBias={0.004} />
-      </>}
     </group>
   </group>;
 }

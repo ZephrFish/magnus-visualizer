@@ -107,7 +107,7 @@ function C920s() {
 }
 
 export default function WebcamScene({ screen, id, lightHeight }: { screen: Monitor; id: WebcamId; lightHeight: number }) {
-  const { seat, centerY, gap, hinge, outlet } = webcamFit(screen,id,lightHeight);
+  const { seat, centerY, gap, hinge } = webcamFit(screen,id,lightHeight);
   const spec = webcams[id];
   const neck = centerY - spec.bodyHeight / 2 - 4;
   const drop = 12;
@@ -126,6 +126,5 @@ export default function WebcamScene({ screen, id, lightHeight }: { screen: Monit
       </> : <Block at={[0,4+neck/2,0]} size={[43,neck+1,19]} radius={2}/>}
     </group>
     <group name={spec.name} position-y={mm(centerY)}>{id==='brio500'?<Brio/>:<C920s/>}</group>
-    <Drum at={[0,outlet[1],outlet[2]-3]} r={2.8} length={8} color={rubber}/>
   </group>;
 }

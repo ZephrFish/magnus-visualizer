@@ -175,7 +175,7 @@ export default function App() {
   const add: Record<AccessoryId,()=>void> = {
     riser:toggleRiser, mat:()=>{change({magpad:{}});setIsolate(false)}, pc:()=>changePcMount(defaultPcMount),
     hanger:()=>changeHanger(defaultHanger), casters:()=>changeCasters({locked:true}), ethernet:()=>changeEthernet('right'),
-    boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchOff:undefined,ergoArchHeight:undefined}),
+    boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchHeight:undefined}),
     rgb:()=>change({magrgb:'purple'}),
     laptop:()=>change(addPeripheral('laptop')), keyboardMouse:()=>change(addPeripheral('keyboardMouse')), hub:()=>change(addPeripheral('hub')),
     audioInterface:()=>change(addPeripheral('audioInterface')),
@@ -784,11 +784,7 @@ export default function App() {
               <div {...accessoryPanel('ergo')}>
                 {!lightCompatible && <p className="secondary">Use a landscape monitor to attach the ErgoArch.</p>}
                 {lightCompatible && <label><input type="checkbox" checked={!!active.ergoArch}
-                  onChange={(event) => change({ ergoArch: event.target.checked ? true : undefined, ergoArchOff: undefined, ergoArchHeight: undefined, webcam: undefined })} /> {ergoArchSpec.name}</label>}
-                {lightCompatible && active.ergoArch && <label className="accessory-settings">
-                  <input type="checkbox" checked={!active.ergoArchOff}
-                    onChange={(event) => change({ ergoArchOff: event.target.checked ? undefined : true })} /> Task light on
-                </label>}
+                  onChange={(event) => change({ ergoArch: event.target.checked ? true : undefined, ergoArchHeight: undefined, webcam: undefined })} /> {ergoArchSpec.name}</label>}
                 {panel === 'ergo' && lightCompatible && active.ergoArch &&
                   <WebcamPicker setup={active} onChange={webcam => change({ webcam })}/>}
                 {lightCompatible && active.ergoArch && <small className="secondary">Drag the bar or arm to adjust height. Remove the light before rotating the display.</small>}
@@ -896,7 +892,7 @@ export default function App() {
           </details>}
           {cameraSpec && <details>
             <summary>{cameraSpec.name} dimensions and sources</summary>
-            <p className="secondary">{cameraSpec.width} × {cameraSpec.height} × {cameraSpec.depth} mm (W × H × D with clip), {cameraSpec.mass} g. Captive 1.5 m {cameraSpec.usb} lead. <a href={cameraSpec.source} target="_blank" rel="noreferrer">Logitech guide</a></p>
+            <p className="secondary">{cameraSpec.width} × {cameraSpec.height} × {cameraSpec.depth} mm (W × H × D with clip), {cameraSpec.mass} g. <a href={cameraSpec.source} target="_blank" rel="noreferrer">Logitech guide</a></p>
             <p className="secondary">The <a href={ergoArchSpec.manual + '#page=5'} target="_blank" rel="noreferrer">ErgoArch adapter</a> supports up to {adapter.limit} g. Model-specific fit is unverified. Clip angles, adapter dimensions, C920s housing, and port locations are estimates. Webcam cable omitted.</p>
           </details>}
           {lightCompatible && active.ergoArch && <details>

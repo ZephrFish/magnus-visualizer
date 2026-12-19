@@ -37,11 +37,11 @@ describe('ErgoArch preview', () => {
     expect(parseSetup({ ...setup, version: 19, ergoArchTilt: -15 })).toEqual(setup);
   });
 
-  it('saves the add-on and reads earlier setups without it', () => {
+  it('saves the add-on and ignores the retired task light switch', () => {
     const setup = { ...defaultSetup, ergoArch: true as const };
     expect(parseSetup(JSON.parse(JSON.stringify(setup)))).toEqual(setup);
     const off = { ...setup, ergoArchOff: true as const };
-    expect(parseSetup(JSON.parse(JSON.stringify(off)))).toEqual(off);
+    expect(parseSetup(JSON.parse(JSON.stringify(off)))).toEqual(setup);
     expect(parseSetup({ ...off, version: 11 })).toEqual(setup);
     expect(parseSetup({ ...defaultSetup, version: 10 })).toEqual(defaultSetup);
   });

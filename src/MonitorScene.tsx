@@ -249,7 +249,7 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
   const { monitors: layout, deskId, finish } = setup;
   const rigs = layout.screens.map((_, index) => screenRig(layout, index, deskId, setup.riser));
   // Mount a single light on the highest arm tier so stacked displays stay clear.
-  const litIndex = setup.ergoArch ? ergoArchScreenIndex(layout.screens, rigs) : -1;
+  const ergoArchIndex = setup.ergoArch ? ergoArchScreenIndex(layout.screens, rigs) : -1;
   const hoveredClamp = hover?.section === 'clamp' ? rigs[hover.index]?.key : undefined;
   return <group name="monitor-mounts">
     {rigs.map((rig, index) => {
@@ -279,12 +279,12 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
         </group>
         <group position={metres(vesa)} rotation={headRotation(screen.pose)}>
           <Vesa screen={screen} heavy={heavy} color={color} />
-          {setup.webcam && index === litIndex &&
+          {setup.webcam && index === ergoArchIndex &&
             <WebcamScene screen={screen} id={setup.webcam} lightHeight={setup.ergoArchHeight ?? 0}/>}
-          {index === litIndex && <ErgoArchScene screen={screen} on={!setup.ergoArchOff}
+          {index === ergoArchIndex && <ErgoArchScene screen={screen}
             heightOffset={setup.ergoArchHeight ?? 0} index={index} highlighted={hover?.section === 'light-height'} />}
           {screen.laptop ? <LaptopScene index={index} showComputer={!hideDisplays} highlighted={highlighted} />
-            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine' && index !== litIndex} highlighted={highlighted} />}
+            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine' && index !== ergoArchIndex} highlighted={highlighted} />}
         </group>
       </group>;
     })}

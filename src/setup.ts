@@ -51,7 +51,6 @@ export interface Setup {
   powerStrip?: true;
   webcam?: WebcamId;
   ergoArch?: true;
-  ergoArchOff?: true;
   ergoArchHeight?: number;
   magrgb?: MagrgbColor;
   cableKit?: Finish | 'auto';
@@ -213,8 +212,6 @@ export function parseSetup(value: unknown): Setup {
   if (powerStrip !== undefined && powerStrip !== true) throw new Error('This setup contains invalid power strip settings.');
   const ergoArch = value.version >= 11 ? value.ergoArch : undefined;
   if (ergoArch !== undefined && ergoArch !== true) throw new Error('This setup contains invalid monitor light settings.');
-  const ergoArchOff = value.version >= 12 ? value.ergoArchOff : undefined;
-  if (ergoArchOff !== undefined && ergoArchOff !== true) throw new Error('This setup contains invalid monitor light settings.');
   const magrgb = value.version >= 13 ? value.magrgb : undefined;
   if (magrgb !== undefined && (typeof magrgb !== 'string' || !Object.hasOwn(magrgbColors, magrgb))) {
     throw new Error('This setup contains invalid MAGRGB settings.');
@@ -303,7 +300,6 @@ export function parseSetup(value: unknown): Setup {
     ...(powerStrip && { powerStrip }),
     ...(ergoArch && webcam && { webcam }),
     ...(ergoArch && { ergoArch }),
-    ...(ergoArch && ergoArchOff && { ergoArchOff }),
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
     ...(magrgb && { magrgb: magrgb as MagrgbColor }),
     ...(cableKit && { cableKit }),
