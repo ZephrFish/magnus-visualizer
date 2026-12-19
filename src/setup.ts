@@ -1,3 +1,4 @@
+import { isWebcam, type WebcamId } from './webcams';
 import { themeFor, type CableThemeId } from './cableThemes';
 import { defaultCableBundle, type CableBundle } from './cableKit';
 import { microphones, type MicModel } from './microphones';
@@ -17,7 +18,7 @@ import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevice
 
 import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
 export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
@@ -47,6 +48,7 @@ export interface Setup {
   casters?: Casters;
   magpad?: Magpad;
   powerStrip?: true;
+  webcam?: WebcamId;
   ergoArch?: true;
   ergoArchOff?: true;
   ergoArchHeight?: number;
@@ -254,6 +256,8 @@ export function parseSetup(value: unknown): Setup {
   const speakerAim = value.version >= 18 ? value.speakerAim : undefined;
   const within = (number: unknown, min: number, max: number): number is number =>
     typeof number === 'number' && Number.isFinite(number) && number >= min && number <= max;
+  const webcam = value.version >= 21 ? value.webcam : undefined;
+  if (webcam !== undefined && !isWebcam(webcam)) throw new Error('Unknown webcam model.');
   const ergoArchHeight = value.version >= 20 ? value.ergoArchHeight : undefined;
   if (ergoArchHeight !== undefined && !within(ergoArchHeight, -ergoArchSpec.heightTravel, ergoArchSpec.heightTravel)) {
     throw new Error('This setup has an invalid monitor light height.');
@@ -290,6 +294,7 @@ export function parseSetup(value: unknown): Setup {
     ...(casters && { casters }),
     ...(magpad && { magpad }),
     ...(powerStrip && { powerStrip }),
+    ...(ergoArch && webcam && { webcam }),
     ...(ergoArch && { ergoArch }),
     ...(ergoArch && ergoArchOff && { ergoArchOff }),
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),

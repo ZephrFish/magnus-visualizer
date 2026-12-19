@@ -1,3 +1,4 @@
+import WebcamScene from './WebcamScene';
 import { monitorWallpaper } from './monitorWallpaper';
 import { ergoArchScreenIndex } from './ergoArch';
 import { useEffect, useMemo } from 'react';
@@ -278,6 +279,8 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
         </group>
         <group position={metres(vesa)} rotation={headRotation(screen.pose)}>
           <Vesa screen={screen} heavy={heavy} color={color} />
+          {setup.webcam && index === litIndex &&
+            <WebcamScene screen={screen} id={setup.webcam} lightHeight={setup.ergoArchHeight ?? 0}/>}
           {index === litIndex && <ErgoArchScene screen={screen} on={!setup.ergoArchOff}
             heightOffset={setup.ergoArchHeight ?? 0} index={index} highlighted={hover?.section === 'light-height'} />}
           {screen.laptop ? <LaptopScene index={index} showComputer={!hideDisplays} highlighted={highlighted} />
