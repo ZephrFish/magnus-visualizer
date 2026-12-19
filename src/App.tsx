@@ -9,7 +9,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Keyboard, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
 import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -58,7 +58,7 @@ const viewLabels: Record<View, string> = {
   perspective: 'Perspective', front: 'Front', rear: 'Rear', top: 'Top', tray: 'Tray', mount: 'Clamps',
 };
 
-const peripheralIcons = { keyboardMouse: Keyboard, hub: Usb, audioInterface: SlidersHorizontal } as const;
+const peripheralIcons = { keyboardMouse: Keyboard, laptop: Laptop, hub: Usb, audioInterface: SlidersHorizontal } as const;
 
 const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
@@ -152,6 +152,7 @@ export default function App() {
     [deskId, monitors, riser, active.speakerStands, active.speakerPositions]);
   const accessories: { id: AccessoryId; label: string; installed: boolean; available: boolean; icon?: typeof Keyboard }[] = [
     { id: 'keyboardMouse', label: peripheralLabels.keyboardMouse, installed: !!active.keyboard, available: true, icon: peripheralIcons.keyboardMouse },
+    { id: 'laptop', label: peripheralLabels.laptop, installed: !!active.laptop, available: true, icon: peripheralIcons.laptop },
     { id: 'hub', label: peripheralLabels.hub, installed: !!active.hub, available: true, icon: peripheralIcons.hub },
     { id: 'audioInterface', label: peripheralLabels.audioInterface, installed: !!active.audioInterface, available: true, icon: peripheralIcons.audioInterface },
     { id: 'riser', label: 'Desk riser', installed: !!riser, available: true },
@@ -176,7 +177,7 @@ export default function App() {
     hanger:()=>changeHanger(defaultHanger), casters:()=>changeCasters({locked:true}), ethernet:()=>changeEthernet('right'),
     boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchOff:undefined,ergoArchHeight:undefined}),
     rgb:()=>change({magrgb:'purple'}),
-    keyboardMouse:()=>change(addPeripheral('keyboardMouse')), hub:()=>change(addPeripheral('hub')),
+    laptop:()=>change(addPeripheral('laptop')), keyboardMouse:()=>change(addPeripheral('keyboardMouse')), hub:()=>change(addPeripheral('hub')),
     audioInterface:()=>change(addPeripheral('audioInterface')),
   };
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
@@ -277,6 +278,7 @@ export default function App() {
       const hit = checkChange(current, { ...current, monitors, riser: undefined });
       if (!hit) change({
         riser: undefined, monitors,
+        ...(current.laptop?.surface === 'riser' && { laptop: { model: current.laptop.model } }),
         ...(current.hub?.surface === 'riser' && { hub: { model: current.hub.model } }),
         ...(current.audioInterface?.surface === 'riser' && { audioInterface: { model: current.audioInterface.model } }),
       });
@@ -436,7 +438,7 @@ export default function App() {
   const saveAdjustment = useCallback((before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => {
     const current = useStore.getState().active;
     if (current.monitors !== before.monitors || current.cover !== before.cover || current.height !== before.height ||
-        current.hub !== before.hub || current.audioInterface !== before.audioInterface ||
+        current.laptop !== before.laptop || current.hub !== before.hub || current.audioInterface !== before.audioInterface ||
         current.riser !== before.riser || current.hanger !== before.hanger || current.deviceOffset !== before.deviceOffset ||
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
@@ -600,7 +602,7 @@ export default function App() {
                     {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
                   </button>)}
               </div>}
-            {(selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface') &&
+            {(selectedAccessory === 'laptop' || selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface') &&
               <PeripheralDetails id={selectedAccessory} setup={active} change={change} />}
               <div {...accessoryPanel('riser')}>
                 <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>

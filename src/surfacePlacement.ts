@@ -58,7 +58,7 @@ function obstructions(s: Surface, bottom: number, height: number) {
 // Search obstacle boundaries and desk edges for the closest legal center.
 export function nearestPosition(
   s: Surface,
-  f: Rect & { height: number },
+  f: Rect & { height: number; support?: Rect },
   [x, z]: DeviceOffset,
   occupied: Rect[] = [],
   surface: DeviceSurface = 'desk',
@@ -66,10 +66,11 @@ export function nearestPosition(
   const bounds = surfaceBounds(s, surface);
   if (!bounds) return;
   const obstacles = [...occupied, ...obstructions(s, surfaceHeight(s, surface), f.height)];
-  const minX = bounds.left + margin + f.left,
-    maxX = bounds.right - margin - f.right;
-  const minZ = bounds.back + margin + f.back,
-    maxZ = bounds.front - margin - f.front;
+  const support = surface === 'riser' ? f.support ?? f : f;
+  const minX = bounds.left + margin + support.left,
+    maxX = bounds.right - margin - support.right;
+  const minZ = bounds.back + margin + support.back,
+    maxZ = bounds.front - margin - support.front;
   const xs = [Math.min(maxX, Math.max(minX, x)), minX, maxX];
   const zs = [Math.min(maxZ, Math.max(minZ, z)), minZ, maxZ];
   for (const o of obstacles) {

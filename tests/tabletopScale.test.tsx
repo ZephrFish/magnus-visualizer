@@ -6,6 +6,7 @@ import { riserSpec } from '../src/riser';
 import { defaultSetup } from '../src/setup';
 
 import { footprint } from '../src/tabletop';
+import { deskLaptops, verticalStand } from '../src/tabletopLaptop';
 
 const {
   Group,
@@ -16,6 +17,7 @@ const {
   CylinderGeometry,
   TorusGeometry,
   PlaneGeometry,
+  SphereGeometry,
 } = THREE;
 extend({
   Group,
@@ -26,6 +28,7 @@ extend({
   CylinderGeometry,
   TorusGeometry,
   PlaneGeometry,
+  SphereGeometry,
 });
 
 function sizeMm(object: THREE.Object3D) {
@@ -90,6 +93,19 @@ test('tabletop models use metre-scale geometry', async () => {
       matches(sizeMm(group), [...dimensions]);
       const f = footprint(setup, 'hub')!;
       matches([f.left + f.right, f.height, f.back + f.front], [...dimensions]);
+    }
+    for (const model of ['macbook14', 'macbook16'] as const) {
+      const spec = deskLaptops[model];
+      const setup = { ...defaultSetup, laptop: { model } };
+      await act(async () => { root.render(<TabletopScene setup={setup} />); });
+      scene.updateMatrixWorld(true);
+      const stand = scene.getObjectByName('bookarc-flex-stand')!;
+      const closed = scene.getObjectByName('closed-desk-laptop')!;
+      matches(sizeMm(closed), [spec.height, spec.depth, spec.width]);
+      const [width, height, depth] = sizeMm(stand);
+      expect(width).toBeCloseTo(verticalStand.depth, 1);
+      expect(depth).toBeCloseTo(verticalStand.width, 1);
+      expect(Math.abs(height - verticalStand.height)).toBeLessThan(0.5);
     }
   } finally {
     await act(async () => root.unmount());

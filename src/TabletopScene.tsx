@@ -1,4 +1,5 @@
 import { Shell, Disc, Ring, Mark, black, silver, pale, graphite } from './DeviceParts';
+import DeskLaptopScene from './DeskLaptopScene';
 import ThunderboltHub from './ThunderboltHub';
 import { devicePositions, tabletop, dialProjection, interfaceUsbX, scarlettRearRim } from './tabletop';
 import type { Setup } from './setup';
@@ -214,9 +215,14 @@ function Interface({ model }: { model: keyof typeof tabletop.audioInterface }) {
 }
 
 export default function TabletopScene({ setup }: { setup: Setup }) {
-  const { hub, audioInterface } = devicePositions(setup);
+  const { hub, audioInterface, laptop } = devicePositions(setup);
   return (
     <group scale={0.001}>
+      {laptop && setup.laptop && (
+        <group name="desk-laptop" position={[laptop.position[0], laptop.y, laptop.position[1]]} userData={{ dragSection: 'laptop' }}>
+          <DeskLaptopScene model={setup.laptop.model} />
+        </group>
+      )}
       {hub && setup.hub && (
         <group name="hub" position={[hub.position[0], hub.y, hub.position[1]]} userData={{ dragSection: 'hub' }}>
           <ThunderboltHub model={setup.hub.model} />

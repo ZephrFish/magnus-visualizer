@@ -4,6 +4,7 @@ import { clampDeviceOffset, desktopDevicePlacement } from '../src/desktopDevices
 import { deskGeometry } from '../src/geometry';
 import { headOffset, makeLayout, screenRig, screenSize } from '../src/monitors';
 import { riserSpec } from '../src/riser';
+import { deskLaptops, verticalStand } from '../src/tabletopLaptop';
 import { defaultSetup, parseSetup, type Setup } from '../src/setup';
 import { shareHash, sharedSetup } from '../src/sharing/links';
 import { surfaceBounds } from '../src/surfacePlacement';
@@ -122,4 +123,21 @@ it('loads older links and rejects invalid models and shelf placements', () => {
     { model: 'element', surface: 'shelf', position: [0, 10] }, { model: 'ts4', position: [0, NaN] }]) {
     expect(() => parseSetup({ ...defaultSetup, hub })).toThrow(/device/);
   }
+});
+
+it.each(['macbook14', 'macbook16'] as const)('shares and places the %s in a front-to-back stand', model => {
+  const setup: Setup = { ...defaultSetup, riser, laptop: { model } };
+  const shelf = surfaceBounds(setup, 'riser')!;
+  const aim: [number, number] = [0, shelf.front - 1];
+  const move = moveTableDevice(setup, 'laptop', [300, 170], aim)!;
+  expect(move.surface).toBe('riser');
+  const raised = { ...setup, laptop: { model, ...move } };
+  const placed = devicePositions(raised).laptop!;
+  expect(placed).toMatchObject({ surface: 'riser', y: riserSpec.platformTop });
+  expect(placed.position[1] + verticalStand.width / 2).toBeLessThan(shelf.front);
+  expect(placed.position[1] + deskLaptops[model].width / 2).toBeGreaterThan(shelf.front);
+  expect(sharedSetup(shareHash(raised))).toEqual(raised);
+  expect(parseSetup({ ...raised, laptop: { ...raised.laptop, vertical: true } })).toEqual(raised);
+  expect(parseSetup({ ...setup, version: 24 }).laptop).toBeUndefined();
+  expect(() => parseSetup({ ...setup, laptop: { model, vertical: 'yes' } })).toThrow(/device/);
 });

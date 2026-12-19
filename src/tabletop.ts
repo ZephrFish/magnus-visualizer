@@ -3,6 +3,7 @@ import { clampDeviceOffset, desktopDevicePlacement, keyboardFootprint, type Devi
 import { deskGeometry } from './geometry';
 import { nearestPosition, overlaps, surfaceHeight, surfaceBounds, type DeviceSurface, type Rect } from './surfacePlacement';
 import type { Setup } from './setup';
+import { deskLaptops, laptopFootprint } from './tabletopLaptop';
 
 // W × D × H in mm. Published sizes are kept separate from estimated
 // working clearance for extended parts and controls.
@@ -11,6 +12,7 @@ export const scarlettRearRim = 2.6;
 export const hubPowerX = { element: 36, owc: -39, ts4: 9 } as const;
 export const interfaceUsbX = { scarlett: [-65, -50], m2: [-17] } as const;
 export const tabletop = {
+  laptop: deskLaptops,
   hub: {
     element: {
       name: 'CalDigit Element Hub · Thunderbolt 4',
@@ -73,7 +75,10 @@ export function parseDevice<K extends DeviceKind>(kind: K, input: unknown): Tabl
   ) {
     const position = 'position' in input ? input.position : undefined;
     const surface = 'surface' in input ? input.surface : undefined;
+    // Earlier laptop links could specify a vertical mode; the stand is now the only mode.
+    const vertical = 'vertical' in input ? input.vertical : undefined;
     if (
+      (vertical === undefined || (kind === 'laptop' && vertical === true)) &&
       (surface === undefined || (surface === 'riser' && position !== undefined)) &&
       (position === undefined || (Array.isArray(position) && position.length === 2 && position.every(Number.isFinite)))
     ) {
@@ -96,6 +101,7 @@ function keyboardArea(s: Surface): Rect | undefined {
 }
 
 export function footprint(s: Surface, kind: DeviceKind) {
+  if (kind === 'laptop' && s.laptop) return laptopFootprint(s.laptop.model);
   if (kind === 'hub' && s.hub) {
     const { width, depth, height } = tabletop.hub[s.hub.model];
     return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height };
@@ -117,13 +123,14 @@ function area(s: Surface, kind: DeviceKind, [x, z]: DeviceOffset): Rect {
   return { left: x - f.left, right: x + f.right, back: z - f.back, front: z + f.front };
 }
 
-const kinds = ['audioInterface', 'hub'] as const;
+const kinds = ['audioInterface', 'hub', 'laptop'] as const;
 export type Placement = { position: DeviceOffset; surface: DeviceSurface; y: number };
 
 function defaultPosition(s: Surface, kind: DeviceKind): DeviceOffset {
   const { split } = deskGeometry(s.deskId, 0);
   const half = getDesk(s.deskId).width / 2;
   const f = footprint(s, kind)!;
+  if (kind === 'laptop') return [half - f.right - 44, split + f.back + 45];
   // Reserve space behind the ports for the plugs and keep the typing area open.
   return [kind === 'hub' ? -half + f.left + 32 : half - f.right - 32, split + f.back + 34];
 }

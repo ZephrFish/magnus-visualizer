@@ -1,9 +1,11 @@
 import { keyboardIds, keyboards, mouseSpec } from '../desktopDevices';
 import type { Setup } from '../setup';
 import { parseDevice, tabletop } from '../tabletop';
+import { verticalStand } from '../tabletopLaptop';
 
 export const peripheralLabels = {
   keyboardMouse: 'Keyboard & mouse',
+  laptop: 'Laptop stand',
   hub: 'Thunderbolt hub or dock',
   audioInterface: 'Audio interface',
 } as const;
@@ -21,6 +23,7 @@ type Detail = {
 
 export function addPeripheral(id: Peripheral): Partial<Setup> {
   if (id === 'keyboardMouse') return { keyboard: 'q1', mouse: true };
+  if (id === 'laptop') return { laptop: { model: 'macbook14' } };
   if (id === 'hub') return { hub: { model: 'element' } };
   return { audioInterface: { model: 'scarlett' } };
 }
@@ -43,6 +46,12 @@ export function PeripheralDetails({ id, setup, change }: {
       },
       hint: 'The keyboard and ' + mouseSpec.name + ' move together.',
     },
+    laptop: {
+      model: setup.laptop?.model, options: tabletop.laptop,
+      remove: () => change({ laptop: undefined }),
+      choose: model => change({ laptop: parseDevice('laptop', { ...setup.laptop, model }) }),
+      hint: dragHint,
+    },
     hub: {
       model: setup.hub?.model, options: tabletop.hub,
       remove: () => change({ hub: undefined }),
@@ -57,7 +66,7 @@ export function PeripheralDetails({ id, setup, change }: {
     },
   };
   const { model, options, remove, choose, hint } = details[id];
-  const modelLabel = id === 'keyboardMouse' ? 'Keyboard model' : label + ' model';
+  const modelLabel = id === 'keyboardMouse' ? 'Keyboard model' : id === 'laptop' ? 'Laptop model' : label + ' model';
   return <div className="accessory-detail">
     <label><input type="checkbox" checked={!!model} onChange={event => event.target.checked ? add() : remove()} /> {label}</label>
     {model && <div className="accessory-detail-options">
@@ -67,7 +76,16 @@ export function PeripheralDetails({ id, setup, change }: {
           {Object.entries(options).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
         </select>
       </label>
+      {id === 'laptop' && setup.laptop && <LaptopStandSpecs laptop={setup.laptop} />}
       {hint && <p className="secondary">{hint}</p>}
     </div>}
   </div>;
+}
+
+function LaptopStandSpecs({ laptop }: { laptop: NonNullable<Setup['laptop']> }) {
+  const spec = tabletop.laptop[laptop.model];
+  return <>
+    <p className="secondary">Closed laptop {spec.width} × {spec.depth} × {spec.height} mm. <a href={spec.source} target="_blank" rel="noreferrer">Apple specifications</a></p>
+    <p className="secondary">{verticalStand.name} · {verticalStand.width} × {verticalStand.depth} × {verticalStand.height} mm. <a href={verticalStand.source} target="_blank" rel="noreferrer">Stand specifications</a></p>
+  </>;
 }
