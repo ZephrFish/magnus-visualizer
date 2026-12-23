@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deskIds, getDesk } from '../src/catalog';
 import { coverGeometry, preview } from '../src/geometry';
 import { armPoints, clampGeometry, curveDepth, fitWarnings, makeLayout, mountSpecs, parseMonitorLayout, poses, presetIds,
-  screenRig, screenSize, changeSingleMount } from '../src/monitors';
+  screenRig, screenSize, changeSingleMount, changeDualMount, changeMonitorSize } from '../src/monitors';
 import { dragArmPose, dragMonitorPose } from '../src/armDragPose';
 import { contacts, guardMonitors, withPose } from '../src/contact';
 import { defaultSetup, parseSetup } from '../src/setup';
@@ -40,13 +40,48 @@ describe('M2 layout presets', () => {
     expect(legs[2].vesa[1] - legs[0].vesa[1]).toBeGreaterThan(310);
   });
 
-  it('uses conservative hardware warnings and preserves the screen when swapping the mount', () => {
+  it('blocks a mount swap that cannot carry the display', () => {
     const one = makeLayout('superwide');
-    expect(fitWarnings(one.screens[0], 'heavy')).toContain('Monitor weight is unknown.');
     expect(fitWarnings({ ...one.screens[0], mass: 12, vesa: 100 }, 'heavy')).toEqual([]);
     const switched = changeSingleMount(one, 'single');
+    expect(switched).toBe(one);
     expect(switched.screens[0].diagonal).toBe(49);
     expect(fitWarnings(switched.screens[0], 'single')).toContain('Diagonal exceeds the published 34 in limit.');
+  });
+
+  it.each([
+    ['single', 0, 24, 34],
+    ['dual', 1, 24, 34],
+    ['portrait', 1, 24, 34],
+    ['triple', 2, 24, 34],
+    ['quad', 3, 24, 32],
+    ['stacked', 1, 24, 32],
+    ['widePortrait', 0, 34, 57],
+    ['widePortrait', 1, 24, 34],
+    ['superwide', 0, 34, 57],
+  ] as const)('enforces %s screen %i limits without modifying neighbors', (preset, i, min, max) => {
+    const layout = makeLayout(preset);
+    for (const diagonal of [24, 27, 32, 34, 38, 40, 45, 49, 57] as const) {
+      const changed = changeMonitorSize(layout, i, diagonal);
+      expect(!!changed).toBe(diagonal >= min && diagonal <= max);
+      changed?.screens.forEach((s, j) => { if (j !== i) expect(s).toBe(layout.screens[j]); });
+    }
+  });
+
+  it('ignores legacy monitor weights when switching arms but still checks size', () => {
+    const wide = makeLayout('ultrawide');
+    wide.screens[0].mass = 12;
+    const switched = changeSingleMount(parseMonitorLayout(wide), 'single');
+    expect(switched.singleMount).toBe('single');
+    expect(switched.screens[0].mass).toBe(12);
+    expect(fitWarnings(switched.screens[0], 'single')).toEqual([]);
+
+    const legacy = makeLayout('dual');
+    legacy.screens[1] = { ...legacy.screens[1], diagonal: 38, mass: 9 };
+    const loaded = parseMonitorLayout(legacy);
+    expect(changeDualMount(loaded, 'separate')).toBe(loaded);
+    const sized = changeMonitorSize(loaded, 1, 27)!;
+    expect(changeDualMount(sized, 'separate').dualMount).toBe('separate');
   });
 
   it('rejects invalid curvature, offset, and pose values in imports', () => {

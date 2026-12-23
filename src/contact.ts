@@ -1,3 +1,4 @@
+import { dragMonitorPose } from './armDragPose';
 import { micGeometry } from './microphones';
 import { boomMount, boomPoints, boomRearSlots, boomSpec, defaultBoomPose, defaultSpeakerAim, desktopSpeakerGeometry, nearestRearSlot, speakerMounts, speakers, speakerSpec, type BoomPose, type SpeakerAim } from './audioAccessories';
 import { Euler } from 'three/src/math/Euler.js';
@@ -5,7 +6,7 @@ import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
 import { getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, legGeometry, preview, trayGeometry } from './geometry';
-import { clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
+import { armPoints, mountSpecs, offersDualMount, clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
 import { riserGeometry, riserPlacement, type Riser } from './riser';
 import { ethernetGeometry } from './ethernet';
 import { pcMountGeometry } from './pcMount';
@@ -557,6 +558,54 @@ export function guardMonitors(model: Model, goal: MonitorLayout, enforceJointLim
   // Sample by estimated surface travel so a large pointer jump still checks the intervening poses.
   const result = sweep(model, Math.max(1, Math.ceil(travel / 2)), (t) => ({ ...model, monitors: at(t) }), false, jointLimit);
   return { monitors: result.progress === 0 ? layout : result.progress === 1 ? goal : at(result.progress), hit: result.hit };
+}
+
+// A shared clamp stays fixed. Spread the two VESA heads at their existing
+// height and depth, respecting reach and checking the entire new setup.
+export function spaceSharedArm(model: Model, goal: MonitorLayout) {
+  if (model.monitors.dualMount !== 'separate' || goal.dualMount ||
+      model.monitors.preset !== goal.preset || !offersDualMount(goal.preset) ||
+      goal.screens.some(screen => screen.laptop)) return;
+  const rigs = goal.screens.map((_, i) => screenRig(goal, i, model.deskId, model.riser));
+  const jointLimit = monitorJointLimit({ ...model, monitors: goal });
+  for (let shift = 4; shift <= mountSpecs.dual.reach; shift += 4) {
+    const screens = goal.screens.map((screen, i) => {
+      const { pivot, vesa: [x, y, z] } = rigs[i];
+      const pose = dragMonitorPose(screen.pose, [x + (i ? shift : -shift), y], z,
+        trial => armPoints('dual', pivot, trial).vesa);
+      return { ...screen, pose };
+    });
+    const monitors = { ...goal, screens };
+    const trial = { ...model, monitors };
+    if (jointLimit(trial) || rigs.some(({ pivot, vesa }, i) =>
+      Math.abs(armPoints('dual', pivot, screens[i].pose).vesa[0] - vesa[0]) < shift - 1)) return;
+    if (!checkChange(model, trial)) return monitors;
+  }
+}
+
+// For a size edit, slide the clamps with the old screens first. Sweeping
+// with the larger screen already installed would start inside its neighbor.
+export function spaceSeparateArms(model: Model, goal: MonitorLayout) {
+  const before = model.monitors;
+  if (goal.dualMount !== 'separate' || before.preset !== goal.preset ||
+      before.mountSurface !== goal.mountSurface || goal.screens.some(s => s.laptop)) return;
+  const remount = before.dualMount !== goal.dualMount;
+  if (!remount && !goal.screens.some((screen, i) => {
+    const previous = screenSize(before.screens[i]);
+    const next = screenSize(screen);
+    return next.width > previous.width || next.height > previous.height;
+  })) return;
+  const clamps = goal.screens.map((_, i) => clampPosition(goal, i, model.deskId, model.riser));
+  const [left, right] = clamps.map(c => c.clampX - c.origin);
+  const room = Math.floor(Math.min(left + clamps[0].limit, clamps[1].limit - right));
+  for (let shift = 0; shift < room; shift += 4) {
+    const distance = Math.min(shift + 4, room);
+    const clampPositions = { 0: left - distance, 1: right + distance };
+    const candidate = { ...goal, clampPositions };
+    if (checkChange(model, { ...model, monitors: candidate })) continue;
+    if (!remount && guardMonitors(model, { ...before, clampPositions }).hit) return;
+    return candidate;
+  }
 }
 
 function monitorJointLimit(model: Model) {

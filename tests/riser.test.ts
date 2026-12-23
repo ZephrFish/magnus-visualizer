@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deskIds, getDesk } from '../src/catalog';
-import { contacts, guardCover, guardMonitors, guardRiser } from '../src/contact';
+import { contacts, guardCover, guardMonitors, guardRiser, spaceSeparateArms, spaceSharedArm } from '../src/contact';
 import { changeDualMount, changeMountSurface, makeLayout, parseMonitorLayout, screenRig, supportsRiserMount } from '../src/monitors';
 import { riserGeometry, riserPlacement, riserSpec } from '../src/riser';
 import { fitOnInstalledRiser, fitRiser } from '../src/riserFit';
@@ -129,6 +129,24 @@ describe('MAGNUS Desk Riser', () => {
       }
       expect(contacts({ ...model, ...fitted })).toEqual([]);
     }
+  });
+
+  it.each(deskIds)('spaces separate clamps for a 27 and 32 inch pair on %s', (deskId) => {
+    const monitors = makeLayout('dual', 'single', 'separate');
+    const model = { ...defaultSetup, deskId, monitors };
+    const goal = makeLayout('dual', 'single', 'separate');
+    goal.screens[1].diagonal = 32;
+    expect(guardMonitors(model, goal).hit).toBeDefined();
+    const fitted = spaceSeparateArms(model, goal)!;
+    expect(fitted.screens).toEqual(goal.screens);
+    expect(contacts({ ...model, monitors: fitted })).toEqual([]);
+    expect(parseMonitorLayout(JSON.parse(JSON.stringify(fitted)))).toEqual(fitted);
+    expect(spaceSeparateArms(model, changeDualMount(goal, undefined))).toBeUndefined();
+    const shared = spaceSharedArm({ ...model, monitors: fitted }, changeDualMount(fitted, undefined))!;
+    expect(shared.screens.map(s => s.diagonal)).toEqual([27, 32]);
+    expect(shared.screens.map((_, i) => screenRig(shared, i, deskId).key)).toEqual([0, 0]);
+    expect(contacts({ ...model, monitors: shared })).toEqual([]);
+    expect(parseMonitorLayout(JSON.parse(JSON.stringify(shared)))).toEqual(shared);
   });
 
   it('moves one Single clamp independently and blocks a drag into the other mount', () => {

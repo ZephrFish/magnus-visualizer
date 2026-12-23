@@ -226,6 +226,7 @@ export function makeLayout(preset: Preset, singleMount: SingleMount = layouts[pr
 
 export function changeDualMount(layout: MonitorLayout, dualMount: MonitorLayout['dualMount']): MonitorLayout {
   if (!offersDualMount(layout.preset) || layout.dualMount === dualMount) return layout;
+  if (layout.screens.some(s => !s.laptop && !fitsSize(s.diagonal, dualMount === 'separate' ? 'single' : 'dual'))) return layout;
   const next = makeLayout(layout.preset, layout.singleMount, dualMount);
   return {
     ...next,
@@ -240,7 +241,7 @@ export function changeDualMount(layout: MonitorLayout, dualMount: MonitorLayout[
 export function changeSingleMount(layout: MonitorLayout, kind: SingleMount): MonitorLayout {
   const screen = layouts[layout.preset][0];
   const current = layout.screens[0];
-  if (layout.screens.length !== 1 || !screen || !current || layout.singleMount === kind ||
+  if (layout.screens.length !== 1 || !screen || !current || layout.singleMount === kind || !fitsSize(current.diagonal, kind) ||
       ((layout.mountSurface === 'riser' || current.laptop) && kind === 'heavy')) return layout;
   return { ...layout, singleMount: kind, screens: [{
     ...current,
@@ -329,17 +330,26 @@ export function armPoints(mount: MountKind, pivot: Vec, pose: Pose) {
   return { elbow, vesa };
 }
 
+export function fitsSize(diagonal: number, kind: MountKind) {
+  const { minSize, maxSize } = mountSpecs[kind];
+  return diagonal >= minSize && diagonal <= maxSize;
+}
+
+export function changeMonitorSize(layout: MonitorLayout, index: number, diagonal: ScreenSize) {
+  const screen = layout.screens[index];
+  if (!screen || screen.laptop || !fitsSize(diagonal, slotKind(layout, slotsFor(layout)[index]))) return;
+  // Clear legacy housing overrides so the new diagonal determines the dimensions.
+  const next = { ...screen, diagonal, ratio: sizeRatios[diagonal], width: null, height: null };
+  return { ...layout, screens: layout.screens.map((s, i) => i === index ? next : s) };
+}
+
 export function fitWarnings(screen: Monitor, kind: MountKind) {
   const mount = mountSpecs[kind];
   const warnings: string[] = [];
-  if (screen.diagonal > mount.maxSize || screen.diagonal < mount.minSize) {
+  if (!fitsSize(screen.diagonal, kind)) {
     warnings.push(mount.minSize ? 'Diagonal is outside the published ' + mount.minSize + '–' + mount.maxSize + ' in range.'
       : 'Diagonal exceeds the published ' + mount.maxSize + ' in limit.');
   }
-  if (screen.mass === null) warnings.push('Monitor weight is unknown.');
-  else if (screen.mass < mount.minMass || screen.mass > mount.maxMass) warnings.push(
-    'Weight is outside the ' + mount.minMass + '–' + mount.maxMass + ' kg published range.',
-  );
   if (screen.vesa === 'other') warnings.push('The saved mounting pattern is unsupported.');
   if (screen.recess > 20) warnings.push('The saved mounting recess exceeds the supported depth.');
   return warnings;
