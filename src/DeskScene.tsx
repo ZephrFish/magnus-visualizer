@@ -1,10 +1,11 @@
+import { listenForSceneTap } from './sceneTap';
 import MidTowerCase from './MidTowerCase';
 import EvoCase from './EvoCase';
 import PcCableScene from './PcCableScene';
 import { includesPowerStrip, rgbOutlet } from './powerStrip';
 import type { SnapGuide } from './monitorSnap';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Box3, Box3Helper, PCFShadowMap, Mesh, Raycaster, Vector2, MathUtils, Shape, Vector3, type Group } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { finishes, getDesk } from './catalog';
@@ -12,6 +13,7 @@ import { coverGeometry, coverRotation, deskGeometry, integratedOutletFace, legGe
 import { type CameraPose, type Point, type Setup, type View } from './setup';
 import TabletopScene from './TabletopScene';
 import TabletopCables from './TabletopCables';
+import { monitorIndices, screenFaceDepth, screenSize } from './monitors';
 import MonitorScene from './MonitorScene';
 import MonitorCableScene from './MonitorCableScene';
 import PowerStripScene from './PowerStripScene';
@@ -39,10 +41,12 @@ interface SceneProps {
   onPick: (target?: Target, index?: number) => void;
   selection?: Target;
   selectedScreen: number;
+  showNumbers?: boolean;
   setup: Setup;
   isolate: boolean;
   hideDisplays: boolean;
   monitorDragMode: MonitorDragMode;
+  snapScreens?: boolean;
   showJaws: boolean;
   cameraReset: number;
   onCameraChange: (pose: CameraPose) => void;
@@ -192,10 +196,10 @@ function EthernetScene({ deskId, height, extender }: {
   </group>;
 }
 
-function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
+function Desk({ modelRef, readOnly, setup: committed, snapScreens, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
   renderedLidAngle, setupLoad, cameraReset }: Omit<SceneProps, 'onCameraChange'>) {
   const { hover, preview: motion, guide } = useSceneDrag(committed, renderedLidAngle, onAdjustment, onContact, onLidMoving,
-    cameraReset, monitorDragMode, readOnly);
+    cameraReset, monitorDragMode, readOnly, snapScreens);
   const setup = motion ? { ...committed, ...motion } : committed;
   const desk = getDesk(setup.deskId);
   const colors = finishes[setup.finish];
@@ -556,16 +560,86 @@ function CameraRig({ setup, cameraReset, onCameraChange, frame }: Pick<SceneProp
   return null;
 }
 
-function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisplays }: SceneProps) {
+// Keep the cue outside the exported desk and follow the live, uncommitted drag.
+function ScreenCue({ index, screen, swivel, selected, numbered }: {
+  selected: boolean; numbered: boolean;
+  index: number; screen: Setup['monitors']['screens'][number]; swivel: boolean;
+}) {
+  const ref = useRef<Group>(null);
+  const { scene, gl } = useThree();
+  const badge = useRef<HTMLSpanElement | null>(null);
+  const center = useMemo(() => new Vector3(), []);
+  useLayoutEffect(() => {
+    if (!numbered) return;
+    const label = document.createElement('span');
+    label.className = selected ? 'screen-badge selected' : 'screen-badge';
+    label.textContent = String(index + 1);
+    label.setAttribute('aria-hidden', 'true');
+    gl.domElement.parentElement?.appendChild(label);
+    badge.current = label;
+    return () => { label.remove(); badge.current = null; };
+  }, [gl, index, numbered, selected]);
+  const { height } = screenSize(screen);
+  const { depth } = screen;
+  const [housing, setHousing] = useState<Mesh>();
+  useLayoutEffect(() => {
+    const part = scene.getObjectByName('screen-arm-' + (index + 1))?.getObjectByName('generic-monitor-housing');
+    const mesh = part?.children[0];
+    setHousing(mesh instanceof Mesh ? mesh : undefined);
+  }, [scene, index, screen]);
+  const arrow = useMemo(() => {
+    const path = new Shape();
+    path.moveTo(-100, 0);
+    path.lineTo(-76, 6);
+    path.lineTo(-81, -5);
+    path.quadraticCurveTo(0, -37, 81, -5);
+    path.lineTo(76, 6);
+    path.lineTo(100, 0);
+    path.lineTo(86, -21);
+    path.lineTo(84, -11);
+    path.quadraticCurveTo(0, -44, -84, -11);
+    path.lineTo(-86, -21);
+    path.closePath();
+    return path;
+  }, []);
+  useFrame(({ camera, size }) => {
+    if (!housing) return;
+    housing.getWorldPosition(center);
+    if (ref.current) {
+      ref.current.position.copy(center);
+      housing.getWorldQuaternion(ref.current.quaternion);
+    }
+    // Anchor to the center of the visible panel, not the mounting plane behind it.
+    const label = badge.current;
+    if (!label) return;
+    center.set(0, 0, mm(screenFaceDepth(screen))).applyMatrix4(housing.matrixWorld);
+    camera.updateMatrixWorld();
+    center.project(camera);
+    label.hidden = Math.abs(center.z) > 1;
+    const x = (1 + center.x) * size.width / 2;
+    const y = (1 - center.y) * size.height / 2;
+    label.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%, -50%)';
+  });
+  if (!housing || !selected) return null;
+  return <group ref={ref}>
+    <lineSegments raycast={() => {}}>
+      <edgesGeometry args={[housing.geometry, 30]} />
+      <lineBasicMaterial color="#439bff" toneMapped={false} />
+    </lineSegments>
+    {swivel && <mesh position={[0, mm(-height / 2 - 20), mm(depth + 15)]} scale={mm(1)} raycast={() => {}}>
+      <shapeGeometry args={[arrow]} />
+      <meshBasicMaterial color="#439bff" toneMapped={false} />
+    </mesh>}
+  </group>;
+}
+
+function Selection({ showNumbers, monitorDragMode, onPick, selection, selectedScreen, setup, isolate, hideDisplays }: SceneProps) {
   const { gl, scene, camera } = useThree();
   const callback = useRef(onPick);
   callback.current = onPick;
   useEffect(() => {
     const canvas = gl.domElement;
-    let start: PointerEvent | undefined;
-    function down(e: PointerEvent) { start = e.isPrimary && e.button === 0 ? e : undefined; }
-    function up(e: PointerEvent) {
-      if (!start || start.pointerId !== e.pointerId || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>4) return;
+    return listenForSceneTap(canvas, e => {
       const rect = canvas.getBoundingClientRect();
       const ray = new Raycaster();
       ray.setFromCamera(new Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
@@ -577,19 +651,12 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
         if (productNames[node.name]) return callback.current(productNames[node.name],index);
       }
       callback.current(hit ? 'desk' : undefined);
-    }
-    canvas.addEventListener('pointerdown',down,true);
-    canvas.addEventListener('pointerup',up,true);
-    return () => {
-      canvas.removeEventListener('pointerdown',down,true);
-      canvas.removeEventListener('pointerup',up,true);
-    };
+    });
   },[gl,scene,camera]);
   useEffect(()=>{
-    if (!selection || selection==='desk' || isolate) return;
-    const root = selection==='monitors' ? scene.getObjectByName('screen-arm-'+(selectedScreen+1)) : scene;
-    const names = selection==='monitors' ? ['generic-monitor-housing'] : Object.keys(productNames).filter(name=>productNames[name]===selection);
-    const helpers = names.flatMap(name => root?.getObjectsByProperty('name', name) ?? []).map(part => {
+    if (!selection || selection==='desk' || selection==='monitors' || isolate) return;
+    const names = Object.keys(productNames).filter(name=>productNames[name]===selection);
+    const helpers = names.flatMap(name => scene.getObjectsByProperty('name', name)).map(part => {
       const helper = new Box3Helper(new Box3(),0x378aff);
       helper.onBeforeRender = () => { helper.box.setFromObject(part); };
       helper.box.setFromObject(part);
@@ -598,7 +665,13 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
     });
     return ()=>helpers.forEach(helper=>{scene.remove(helper);helper.dispose()});
   },[selection,selectedScreen,scene,setup,hideDisplays,isolate]);
-  return null;
+  const screen = setup.monitors.screens[selectedScreen];
+  if (selection !== 'monitors' || !screen || screen.laptop || hideDisplays || isolate) return null;
+  const indices = showNumbers ? monitorIndices(setup.monitors) : [selectedScreen];
+  return <>{indices.map(index =>
+    <ScreenCue key={index} index={index} screen={setup.monitors.screens[index]}
+      selected={index === selectedScreen} numbered={indices.length > 1} swivel={monitorDragMode === 'aim'} />
+  )}</>;
 }
 
 // White paint needs less fill to preserve shadow detail under the riser

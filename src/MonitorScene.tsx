@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Path, Quaternion, Shape, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mm } from './geometry';
-import { clampGeometry, curveDepth, headOffset, plateBack, screenRig, screenSize, type Monitor } from './monitors';
+import { clampGeometry, curveDepth, headOffset, plateBack, screenRig, screenFaceDepth, screenSize, type Monitor } from './monitors';
 import { headRotation, linkDimensions } from './contact';
 import type { ArmSection } from './armDragPose';
 import type { MonitorDragMode, useSceneDrag } from './useSceneDrag';
@@ -217,7 +217,7 @@ function Display({ screen, index, highlighted, fineAdjustments }: {
   const heightIn = height - screen.bezel * 2;
   const geometry = useMemo(() => panelGeometry(width, height, screen.depth, 0, screen.radius),
     [width, height, screen.depth, screen.radius]);
-  const face = useMemo(() => panelGeometry(widthIn, heightIn, screen.depth + 0.8, screen.depth - 0.2, screen.radius),
+  const face = useMemo(() => panelGeometry(widthIn, heightIn, screenFaceDepth(screen), screen.depth - 0.2, screen.radius),
     [widthIn, heightIn, screen.depth, screen.radius]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => face.dispose(), [face]);

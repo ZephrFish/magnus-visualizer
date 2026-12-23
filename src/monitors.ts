@@ -250,6 +250,10 @@ export function changeSingleMount(layout: MonitorLayout, kind: SingleMount): Mon
   }] };
 }
 
+export function screenFaceDepth(screen: Monitor) {
+  return screen.depth + 0.8;
+}
+
 export function screenSize(screen: Monitor) {
   const ratio = ratios[screen.ratio];
   const activeHeight = screen.diagonal * 25.4 / Math.hypot(ratio, 1);
@@ -432,4 +436,8 @@ export function clampGeometry(kind: MountKind, edge: number, thickness: number) 
     fixedEdge: edge, spineRear: edge - backProjection,
     upperContactY: 0, lowerContactY: -thickness,
   };
+}
+
+export function monitorIndices(layout: MonitorLayout) {
+  return layout.screens.flatMap((screen, index) => screen.laptop ? [] : [index]);
 }
