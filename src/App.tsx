@@ -1,6 +1,7 @@
 import { fitMonitorResize } from './monitorResize';
 import { tabletop } from './tabletop';
-import { addPeripheral, PeripheralDetails, peripheralLabels } from './panels/PeripheralDetails';
+import { ProductCard } from './panels/ProductCard';
+import { peripheralPatch, PeripheralDetails, peripheralLabels } from './panels/PeripheralDetails';
 import { adapter, webcams } from './webcams';
 import { WebcamPicker } from './panels/WebcamPicker';
 import { useNotice } from './useNotice';
@@ -10,7 +11,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, CirclePlus, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
 import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -168,18 +169,36 @@ export default function App() {
     { id: 'casters', label: 'Casters', installed: !!casters, available: true },
   ];
 
-  const panelTitle = selectedAccessory ? accessories.find(item=>item.id===selectedAccessory)?.label :
+  const detail = accessories.find(item => item.id === selectedAccessory);
+  // Undo and blocked additions can leave no settings to show. Keep unavailable
+  // items open so their compatibility explanation is still accessible.
+  useEffect(() => {
+    if (detail?.available && !detail.installed) setPanel(categories[detail.id]);
+  }, [detail?.id, detail?.installed, detail?.available]);
+
+  const panelTitle = detail ? detail.label :
     panel==='cables' ? 'Cable management' : panel && panel in sections ? sections[panel as Section][0] :
     panel==='shop'?'Shop this setup':panel==='library'?'My setups':panel==='info'?'Dimensions & sources':panel==='share'?'Share setup':panel==='view'?'View':'Cables & power';
   const accessoryPanel = (id: AccessoryId) => ({hidden:selectedAccessory!==id,className:'accessory-detail'});
   const sectionProps = (id: Target | "view") => ({hidden:panel!==id});
-  const add: Record<AccessoryId,()=>void> = {
-    riser:toggleRiser, mat:()=>{change({magpad:{}});setIsolate(false)}, pc:()=>changePcMount(defaultPcMount),
-    hanger:()=>changeHanger(defaultHanger), casters:()=>changeCasters({locked:true}), ethernet:()=>changeEthernet('right'),
-    boom:()=>mountBoom('left'), speakers:()=>toggleSpeakers(true), ergo:()=>change({ergoArch:true,ergoArchHeight:undefined}),
-    rgb:()=>change({magrgb:'purple'}),
-    laptop:()=>change(addPeripheral('laptop')), keyboardMouse:()=>change(addPeripheral('keyboardMouse')), hub:()=>change(addPeripheral('hub')),
-    audioInterface:()=>change(addPeripheral('audioInterface')),
+  const setInstalled: Record<AccessoryId, (enabled: boolean) => void> = {
+    riser: enabled => { if (enabled !== !!riser) toggleRiser(); },
+    mat: enabled => {
+      change({ magpad: enabled ? {} : undefined });
+      if (enabled) setIsolate(false);
+    },
+    pc: enabled => changePcMount(enabled ? defaultPcMount : undefined),
+    hanger: enabled => changeHanger(enabled ? defaultHanger : undefined),
+    casters: enabled => changeCasters(enabled ? { locked: true } : undefined),
+    ethernet: enabled => changeEthernet(enabled ? 'right' : undefined),
+    boom: enabled => mountBoom(enabled ? 'left' : undefined),
+    speakers: toggleSpeakers,
+    ergo: enabled => change({ ergoArch: enabled ? true : undefined, ergoArchHeight: undefined, webcam: undefined }),
+    rgb: enabled => change({ magrgb: enabled ? 'purple' : undefined }),
+    laptop: enabled => change(peripheralPatch('laptop', enabled)),
+    keyboardMouse: enabled => change(peripheralPatch('keyboardMouse', enabled)),
+    hub: enabled => change(peripheralPatch('hub', enabled)),
+    audioInterface: enabled => change(peripheralPatch('audioInterface', enabled)),
   };
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
   const { boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions } = active;
@@ -610,17 +629,12 @@ export default function App() {
             </div>
             {(panel==='accessories'||panel==='lighting'||panel==='peripherals') &&
               <div className="products">
-                {accessories.filter(item=>categories[item.id]===panel).map(({id,label,installed,available,icon: Icon})=>
-                  <button key={id} onClick={()=>{open(id);if(!installed && available)add[id]()}}>
-                    {Icon ? <div className="product-illustration"><Icon aria-hidden="true" /></div> : <img alt="" src={'/products/'+id+'.webp'}/>}
-                    {label}
-                    {installed?<Check aria-label="Installed" className="badge"/>:available?<CirclePlus aria-label="Add" className="plus"/>:<small>Unavailable</small>}
-                  </button>)}
+                {accessories.filter(item => categories[item.id] === panel).map(item =>
+                  <ProductCard key={item.id} {...item} open={() => open(item.id)} setInstalled={setInstalled[item.id]} />)}
               </div>}
             {(selectedAccessory === 'laptop' || selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface') &&
               <PeripheralDetails id={selectedAccessory} setup={active} change={change} />}
               <div {...accessoryPanel('riser')}>
-                <label><input type="checkbox" checked={!!riser} onChange={toggleRiser} /> {riserSpec.name}</label>
                 {riser && <div className="accessory-detail-options">
                   <label className="monitor-field"><span>Riser finish</span>
                     <AccessoryFinish value={riser.finish} onChange={(finish) => change({ riser: { ...riser, finish } })} />
@@ -631,8 +645,6 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('ethernet')}>
-                <label><input type="checkbox" checked={!!ethernet}
-                  onChange={(event) => changeEthernet(event.target.checked ? 'right' : undefined)} /> {ethernetSpec.name}</label>
                 {ethernet && <div className="accessory-detail-options">
                   <label className="monitor-field"><span>Mounting leg</span>
                     <select value={ethernet.leg} onChange={(event) => changeEthernet(event.target.value === 'left' ? 'left' : 'right')}>
@@ -645,8 +657,6 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('pc')}>
-                <label><input type="checkbox" checked={!!pcMount}
-                  onChange={(event) => changePcMount(event.target.checked ? defaultPcMount : undefined)} /> {pcMountSpec.name}</label>
                 {pcMount && <div className="accessory-detail-options">
                   <label className="monitor-field"><span>Case model</span>
                     <select value={pcMount.model ?? 'custom'} onChange={event => changePcMount(
@@ -697,8 +707,6 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('hanger')}>
-                <label><input type="checkbox" checked={!!hanger}
-                  onChange={(event) => changeHanger(event.target.checked ? defaultHanger : undefined)} /> {hangerSpec.name}</label>
                 {hanger && <div className="accessory-detail-options">
                   <label><input type="checkbox" checked={!hanger.headsetHidden}
                     onChange={(event) => changeHanger({ ...hanger, headsetHidden: !event.target.checked })} />
@@ -719,10 +727,6 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('mat')}>
-                <label><input type="checkbox" checked={!!magpad} onChange={(event) => {
-                  change({ magpad: event.target.checked ? {} : undefined });
-                  if (event.target.checked) setIsolate(false);
-                }} /> {magpadSpec.name}</label>
                 {magpad && <div className="accessory-detail-options">
                   <label className="monitor-field"><span>Mat design</span>
                     <select value={magpad.design ?? 'auto'} onChange={(event) => {
@@ -743,8 +747,6 @@ export default function App() {
                 </div>}
               </div>
               <div {...accessoryPanel('boom')}>
-                <label><input type="checkbox" checked={!!active.boomArm}
-                  onChange={(event) => mountBoom(event.target.checked ? 'left' : undefined)} /> {boomSpec.name}</label>
                 {active.boomArm && <><label className="monitor-field"><span>Mounting edge</span>
                   <select value={active.boomArm} onChange={(event) => mountBoom(event.target.value as BoomSide)}>
                     <option value="left">Left side</option>
@@ -774,8 +776,6 @@ export default function App() {
                 </>}
               </div>
               <div {...accessoryPanel('speakers')}>
-                <label><input type="checkbox" checked={!!active.speakerStands} disabled={!speakerFits && !active.speakerStands}
-                  onChange={(event) => toggleSpeakers(event.target.checked)} /> {speakerSpec.name} pair</label>
                 {active.speakerStands && speakerFits && <label className="monitor-field"><span>Speakers</span>
                   <select value={speakerModel ?? 'mr3'} onChange={event => {
                     const model = event.target.value as SpeakerModel;
@@ -789,8 +789,6 @@ export default function App() {
                 {!speakerFits && <small className="secondary">The current setup leaves too little clear rear-edge mounting space for both stands.</small>}
               </div>
               <div {...accessoryPanel('casters')}>
-                <label><input type="checkbox" checked={!!casters}
-                  onChange={(event) => changeCasters(event.target.checked ? { locked: true } : undefined)} /> {casterSpec.name}</label>
                 {casters && <div className="accessory-detail-options">
                   <label><input type="checkbox" checked={casters.locked}
                     onChange={(event) => changeCasters({ locked: event.target.checked })} /> Lock all four brakes</label>
@@ -798,15 +796,11 @@ export default function App() {
               </div>
               <div {...accessoryPanel('ergo')}>
                 {!lightCompatible && <p className="secondary">Use a landscape monitor to attach the ErgoArch.</p>}
-                {lightCompatible && <label><input type="checkbox" checked={!!active.ergoArch}
-                  onChange={(event) => change({ ergoArch: event.target.checked ? true : undefined, ergoArchHeight: undefined, webcam: undefined })} /> {ergoArchSpec.name}</label>}
                 {panel === 'ergo' && lightCompatible && active.ergoArch &&
                   <WebcamPicker setup={active} onChange={webcam => change({ webcam })}/>}
                 {lightCompatible && active.ergoArch && <small className="secondary">Drag the bar or arm to adjust height. Remove the light before rotating the display.</small>}
               </div>
               <div {...accessoryPanel('rgb')}>
-                <label><input type="checkbox" checked={!!rgbStrip && !!active.magrgb} disabled={!rgbStrip}
-                  onChange={(event) => change({ magrgb: event.target.checked ? 'purple' : undefined })} /> {magrgbSpec.name}</label>
                 {!rgbStrip && <small className="secondary">{deskId === 'magnus-pro-compact' ?
                   'MAGRGB is incompatible with Compact.' : 'MAGRGB fit is unverified for XXL.'}</small>}
                 {rgbStrip && active.magrgb && <label className="monitor-field accessory-settings"><span>MAGRGB lighting</span>
