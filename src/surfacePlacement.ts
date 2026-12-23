@@ -37,7 +37,7 @@ export function surfaceBounds(s: Surface, surface: DeviceSurface): Rect | undefi
   return { left: -half, right: half, back: split, front };
 }
 
-function obstructions(s: Surface, bottom: number, height: number) {
+export function obstructions(s: Surface, bottom: number, height: number) {
   const top = bottom + height + 1;
   const result: Rect[] = [];
   function add(x: number, y: number, z: number, rx: number, ry: number, rz: number) {

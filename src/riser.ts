@@ -27,7 +27,8 @@ export interface Riser {
 }
 
 // Read from the orthographic drawing against its published dimension lines.
-const drawing = { columnWidth: 50, columnDepth: 80, rearOverhang: 99, bevel: 12, sideCoverWidth: 16, jawWidth: 40, jawDepth: 74 } as const;
+export const riserRearOverhang = 99;
+const drawing = { columnWidth: 50, columnDepth: 80, rearOverhang: riserRearOverhang, bevel: 12, sideCoverWidth: 16, jawWidth: 40, jawDepth: 74 } as const;
 const jawGauge = 4;
 const spineGauge = 4;
 const coverGauge = 1.5;

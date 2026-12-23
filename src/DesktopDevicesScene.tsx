@@ -4,7 +4,7 @@ import {
   InstancedMesh, Matrix4, Shape, SRGBColorSpace,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { clampDeviceOffset, desktopDevicePlacement, keyboardLayout, keyboards, mouseAngle, mouseSpec, mouseZ,
+import { clampDeviceOffset, desktopDevicePlacement, keyboardLayout, keyboards, mice, mouseAngle, mouseOf, mouseSpec, mouseZ,
   type DeviceOffset, type KeyboardId } from './desktopDevices';
 import type { Setup } from './setup';
 import type { DeskId } from './catalog';
@@ -182,14 +182,39 @@ function Mouse() {
   </group>;
 }
 
-export default function DesktopDevicesScene({ deskId, keyboard, hasMat, offset, surface }: {
-  deskId: DeskId; keyboard: KeyboardId; hasMat: boolean; offset?: DeviceOffset; surface: Pick<Setup, 'monitors' | 'magpad' | 'riser'>;
+// Logitech MX Ergo at its flat 0° setting. Only the overall size is published; the shell, ball and buttons are estimated.
+function Trackball() {
+  const { width, depth, height } = mice.mxErgo;
+  return <group name="logitech-mx-ergo">
+    <mesh position={[0, mm(3), 0]} scale={[mm(width / 2), mm(height - 3), mm(depth / 2)]} castShadow receiveShadow>
+      <sphereGeometry args={[1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      <meshStandardMaterial color="#2c2e33" roughness={0.7} />
+    </mesh>
+    <mesh position={[0, mm(1.5), 0]} scale={[mm(width / 2 - 2), 1, mm(depth / 2 - 2)]} receiveShadow>
+      <cylinderGeometry args={[1, 1, mm(3), 48]} />
+      <meshStandardMaterial color="#5f6268" metalness={0.6} roughness={0.35} />
+    </mesh>
+    <mesh position={[mm(-width / 2 + 24), mm(30), mm(depth / 2 - 42)]} raycast={() => null}>
+      <sphereGeometry args={[mm(17.5), 32, 16]} />
+      <meshStandardMaterial color="#4d5f86" roughness={0.25} />
+    </mesh>
+    <mesh position={[mm(10), mm(height - 1), mm(-depth / 2 + 34)]} rotation-z={Math.PI / 2} raycast={() => null}>
+      <cylinderGeometry args={[mm(6), mm(6), mm(6), 24]} />
+      <meshStandardMaterial color="#141619" roughness={0.9} />
+    </mesh>
+  </group>;
+}
+
+export default function DesktopDevicesScene({ deskId, keyboard, mouse, hasMat, offset, surface }: {
+  deskId: DeskId; keyboard: KeyboardId; mouse?: Setup['mouse']; hasMat: boolean; offset?: DeviceOffset;
+  surface: Pick<Setup, 'monitors' | 'magpad' | 'riser'>;
 }) {
-  const { z, mouseX } = desktopDevicePlacement(deskId, keyboard);
-  const [x, dz] = clampDeviceOffset(deskId, keyboard, offset, surface);
+  const model = mouseOf(mouse);
+  const { z, mouseX } = desktopDevicePlacement(deskId, keyboard, model);
+  const [x, dz] = clampDeviceOffset(deskId, keyboard, offset, { ...surface, mouse });
   return <group position={[mm(x), mm(hasMat ? magpadPreview.thickness : 0), mm(z + dz)]}
     userData={{ dragSection: 'desktop-devices' }}>
     <Keyboard key={keyboard} id={keyboard} />
-    <group position={[mm(mouseX), 0, mm(mouseZ)]} rotation-y={mouseAngle}><Mouse /></group>
+    <group position={[mm(mouseX), 0, mm(mouseZ)]} rotation-y={mouseAngle}>{model === 'mxErgo' ? <Trackball /> : <Mouse />}</group>
   </group>;
 }

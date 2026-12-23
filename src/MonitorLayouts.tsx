@@ -1,11 +1,12 @@
 import { Check, ChevronDown, Laptop, Trash2 } from 'lucide-react';
-import { presets, type Preset } from './monitors';
+import type { DeskId } from './catalog';
+import { presetFits, presets, type Preset } from './monitors';
 
 export type LayoutChoice = Preset | 'laptop';
 const labels = { ...presets, laptop: 'Laptop only' };
 const choices = [
   'single', 'dual', 'triple', 'quad', 'stacked', 'portrait',
-  'ultrawide', 'superwide', 'widePortrait', 'laptop',
+  'ultrawide', 'superwide', 'widePortrait', 'widePortraits', 'widePortraitsStand', 'wideLandscapes', 'laptop',
 ] as const;
 
 // Width and height of each display in a schematic row, in SVG units.
@@ -13,6 +14,9 @@ const rows = {
   single: [[40, 23]], dual: [[32, 18], [32, 18]], triple: [[23, 14], [23, 14], [23, 14]],
   stacked: [[28, 15]], quad: [[28, 15], [28, 15]], portrait: [[36, 21], [16, 29]],
   ultrawide: [[53, 23]], superwide: [[72, 20]], widePortrait: [[49, 21], [16, 29]],
+  widePortraits: [[14, 26], [42, 24], [14, 26]],
+  widePortraitsStand: [[12, 24], [36, 21], [12, 24], [10, 7]],
+  wideLandscapes: [[20, 12], [36, 21], [20, 12]],
 } as const;
 
 function Diagram({ id }: { id: Exclude<LayoutChoice, 'empty'> }) {
@@ -33,8 +37,9 @@ function Diagram({ id }: { id: Exclude<LayoutChoice, 'empty'> }) {
   </svg>;
 }
 
-export default function MonitorLayouts({ current, browsing, browse, choose }: {
+export default function MonitorLayouts({ current, deskId, browsing, browse, choose }: {
   current: LayoutChoice;
+  deskId: DeskId;
   browsing: boolean;
   browse: () => void;
   choose: (id: LayoutChoice) => void;
@@ -48,11 +53,15 @@ export default function MonitorLayouts({ current, browsing, browse, choose }: {
   );
   return <>
     <div className="layout-grid" role="group" aria-label="Monitor layout">
-      {choices.map(id => <button key={id} aria-pressed={current === id} onClick={() => choose(id)}>
+      {choices.map(id => {
+        const fits = id === 'laptop' || presetFits(id, deskId);
+        return <button key={id} aria-pressed={current === id} disabled={!fits} onClick={() => choose(id)}>
         <Diagram id={id} />
         {labels[id]}
+        {!fits && <small>Needs a Pro or larger desk</small>}
         {current === id && <Check className="badge" size={17} />}
-      </button>)}
+      </button>;
+      })}
     </div>
     {current !== 'empty' && <button className="row" onClick={() => choose('empty')}>
       <Trash2 /> Remove displays

@@ -6,7 +6,7 @@ import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
 import { getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, legGeometry, preview, trayGeometry } from './geometry';
-import { armPoints, mountSpecs, offersDualMount, clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
+import { armPoints, mountSpecs, offersDualMount, onRiser, clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
 import { riserGeometry, riserPlacement, type Riser } from './riser';
 import { ethernetGeometry } from './ethernet';
 import { pcMountGeometry } from './pcMount';
@@ -378,7 +378,7 @@ export function contacts(model: Model) {
     if (a.kind !== 'clamp') record(a.name, 'floor', a.bounds.y - a.center.y - floorDepth);
     for (const b of fixed) if (checks(a, b)) record(a.name, b.name, overlap(a, b));
     for (const b of riser) {
-      if (a.kind !== 'clamp' || model.monitors.mountSurface !== 'riser') record(a.name, b.name, overlap(a, b));
+      if (a.kind !== 'clamp' || !onRiser(model.monitors, a.owner)) record(a.name, b.name, overlap(a, b));
     }
     for (let i = index + 1; i < moving.length; i++) {
       const b = moving[i];
@@ -525,7 +525,9 @@ export function guardMonitors(model: Model, goal: MonitorLayout, enforceJointLim
   const layout = model.monitors;
   const sameParts = layout.preset === goal.preset && layout.singleMount === goal.singleMount && layout.dualMount === goal.dualMount &&
     layout.mountSurface === goal.mountSurface && layout.screens.length === goal.screens.length &&
-    layout.screens.every((screen, index) => screen.laptop === goal.screens[index].laptop);
+    // A new stand mount point moves the pivot, so only the end state is checked.
+    layout.screens.every((screen, index) => screen.laptop === goal.screens[index].laptop &&
+      screen.standPoint === goal.screens[index].standPoint);
   if (!sameParts) {
     const hit = blocker(contacts(model), contacts({ ...model, monitors: goal }));
     return { monitors: hit ? layout : goal, hit };
@@ -755,6 +757,13 @@ export function guardSpeakerAim(model: Model, index: number, goal: SpeakerAim) {
     return { ...model, speakerAim };
   });
   return { aim: at(progress), hit };
+}
+
+// Bottom, left and right extents of a screen or laptop, in mm (the desktop is y = 0).
+export function displayExtent(model: Pick<Model, 'deskId' | 'monitors' | 'riser'>, index: number) {
+  const parts = displayBodies(model).filter((body) => body.owner === index && body.kind === 'screen');
+  const edge = (axis: 'x' | 'y', side: 1 | -1) => side * Math.max(...parts.map((b) => side * (b.center[axis] + side * b.bounds[axis])));
+  return { bottom: edge('y', -1), left: edge('x', -1), right: edge('x', 1) };
 }
 
 export function checkChange(before: Model, after: Model) {
