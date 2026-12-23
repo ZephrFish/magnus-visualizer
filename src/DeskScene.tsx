@@ -1,3 +1,4 @@
+import { listenForSceneTap } from './sceneTap';
 import MidTowerCase from './MidTowerCase';
 import EvoCase from './EvoCase';
 import PcCableScene from './PcCableScene';
@@ -562,10 +563,7 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
   callback.current = onPick;
   useEffect(() => {
     const canvas = gl.domElement;
-    let start: PointerEvent | undefined;
-    function down(e: PointerEvent) { start = e.isPrimary && e.button === 0 ? e : undefined; }
-    function up(e: PointerEvent) {
-      if (!start || start.pointerId !== e.pointerId || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>4) return;
+    return listenForSceneTap(canvas, e => {
       const rect = canvas.getBoundingClientRect();
       const ray = new Raycaster();
       ray.setFromCamera(new Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
@@ -577,13 +575,7 @@ function Selection({ onPick, selection, selectedScreen, setup, isolate, hideDisp
         if (productNames[node.name]) return callback.current(productNames[node.name],index);
       }
       callback.current(hit ? 'desk' : undefined);
-    }
-    canvas.addEventListener('pointerdown',down,true);
-    canvas.addEventListener('pointerup',up,true);
-    return () => {
-      canvas.removeEventListener('pointerdown',down,true);
-      canvas.removeEventListener('pointerup',up,true);
-    };
+    });
   },[gl,scene,camera]);
   useEffect(()=>{
     if (!selection || selection==='desk' || isolate) return;
