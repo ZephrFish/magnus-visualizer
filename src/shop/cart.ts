@@ -2,7 +2,7 @@ import { themeFor } from '../cableThemes';
 import { cableBundles, defaultCableBundle } from '../cableKit';
 import { finishes, getDesk, type DeskId, type Finish } from '../catalog';
 import { magpadDesign, magpadDesigns, type MagpadDesign } from '../magpad';
-import { clampKey, screenRig } from '../monitors';
+import { clampKey, screenRig, unsupportedOnRiser } from '../monitors';
 import type { Setup } from '../setup';
 import { includesPowerStrip, powerStripSpec } from '../powerStrip';
 import { deskVariants } from './variants';
@@ -70,11 +70,11 @@ export function secretlabCart(s: Setup) {
         colored('Dual monitor arm', finish, '40024691179608', '42058005839960');
         break;
       case 'heavy':
-        add('40638485168216', 'Heavy Duty monitor arm');
+        add('40638485168216', 'Heavy Duty monitor arm' + (unsupportedOnRiser(s.monitors, i) ? ' · not listed for the Desk Riser' : ''));
         break;
       case 'vertical':
         manual.push({
-          name: 'Vertical stand · ' + s.monitors.screens.length + ' screens',
+          name: 'Vertical stand · ' + s.monitors.screens.filter((_, j) => clampKey(s.monitors, j) === i).length + ' screens',
           url: 'https://secretlab.co/products/magnus-vertical-monitor-stand',
         });
         break;

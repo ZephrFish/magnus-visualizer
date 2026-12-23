@@ -7,7 +7,7 @@ export const sections = {
 export type Section = keyof typeof sections;
 export const categories = {
   riser:'accessories', mat:'accessories', pc:'accessories', hanger:'accessories', casters:'accessories',
-  laptop:'peripherals', keyboardMouse:'peripherals', hub:'peripherals', audioInterface:'peripherals',
+  laptop:'peripherals', keyboardMouse:'peripherals', hub:'peripherals', audioInterface:'peripherals', charger:'peripherals', spaces:'peripherals',
   ethernet:'accessories', boom:'accessories', speakers:'accessories', ergo:'lighting', rgb:'lighting',
 } as const;
 export type AccessoryId = keyof typeof categories;
@@ -23,6 +23,6 @@ export const productNames: Record<string, Target> = {
   'magnetic-headphone-hanger':'hanger', 'lockable-caster':'casters', 'magnus-boom-arm':'boom',
   'magnus-speaker-stand':'speakers', 'ergoarch-monitor-light-bar':'ergo', magrgb:'rgb',
   'magnetic-ethernet-cable-extender':'ethernet', 'magnetic-cable-anchor':'cables', 'power-strip':'cables', 'magnetic-leg-cable-sheath':'cables',
-  hub:'hub', audioInterface:'audioInterface', 'desk-laptop':'laptop',
+  hub:'hub', audioInterface:'audioInterface', charger:'charger', 'logitech-mx-ergo':'keyboardMouse', 'desk-laptop':'laptop',
   'webcam':'ergo', 'monitor-mounts':'monitors', 'keychron-keyboard':'keyboardMouse','logitech-g-pro-x-superlight-2':'keyboardMouse',
 };

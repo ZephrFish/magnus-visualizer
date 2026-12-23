@@ -1,7 +1,11 @@
 import { Shell, Disc, Ring, Mark, black, silver, pale, graphite } from './DeviceParts';
 import DeskLaptopScene from './DeskLaptopScene';
 import ThunderboltHub from './ThunderboltHub';
+import { useMemo } from 'react';
+import { BoxGeometry, EdgesGeometry } from 'three';
 import { devicePositions, tabletop, dialProjection, interfaceUsbX, scarlettRearRim } from './tabletop';
+import type { DeskSpace } from './deskSpaces';
+import { surfaceHeight } from './surfacePlacement';
 import type { Setup } from './setup';
 
 function Jack({ x, y, xlr = false }: { x: number; y: number; xlr?: boolean }) {
@@ -214,8 +218,51 @@ function Interface({ model }: { model: keyof typeof tabletop.audioInterface }) {
   );
 }
 
+// Anker 737 MagGo 3-in-1 Station. Only its overall size is published; the stand, pads and the phone and watch on it are estimated.
+function Charger() {
+  const { width: w, depth: d } = tabletop.charger.anker737;
+  return (
+    <group>
+      <Shell at={[0, 9, 0]} size={[w, 18, d]} r={8} color="#2b2d31" />
+      <Disc at={[w / 2 - 30, 18.6, d / 2 - 30]} r={22} h={1.2} color="#3a3c41" />
+      <Shell at={[-12, 60, -d / 2 + 16]} size={[28, 84, 22]} r={9} color="#2b2d31" />
+      <Disc at={[w / 2 - 24, 55, -d / 2 + 20]} r={14} h={8} axis="z" color="#3a3c41" />
+      <Shell at={[w / 2 - 24, 55, -d / 2 + 26]} size={[38, 45, 10]} r={9} color="#1a1b1e" />
+      <group position={[-12, 105, -d / 2 + 34]} rotation-x={-0.18}>
+        <Disc at={[0, 0, -4]} r={28} h={8} axis="z" color="#2b2d31" />
+        <Shell at={[0, 8, 4]} size={[71.5, 147, 8.3]} r={9} color="#4a4d55" metal={0.4} />
+        <Shell at={[0, 8, 8.3]} size={[66, 141, 0.4]} r={8} color="#0b0c0f" />
+      </group>
+    </group>
+  );
+}
+
+// Opacity stays at 0.5 so drag picking still treats the box as solid.
+function Space({ space, index, y }: { space: DeskSpace; index: number; y: number }) {
+  const zone = space.kind === 'zone';
+  const h = zone ? 1 : space.height;
+  const box = useMemo(() => new BoxGeometry(space.width, h, space.depth), [space.width, h, space.depth]);
+  const edges = useMemo(() => new EdgesGeometry(box), [box]);
+  return (
+    <group name={'desk-space-' + index} position={[space.position[0], y + h / 2, space.position[1]]}
+      userData={{ dragSection: 'space', dragIndex: index }}>
+      <mesh geometry={box}>
+        <meshStandardMaterial color={zone ? '#3fa66b' : '#8c95a6'} transparent opacity={0.5} depthWrite={false} />
+      </mesh>
+      <lineSegments geometry={edges} raycast={() => null}>
+        <lineBasicMaterial color={zone ? '#2f8a56' : '#4c5568'} />
+      </lineSegments>
+    </group>
+  );
+}
+
+function Spaces({ setup }: { setup: Setup }) {
+  const y = surfaceHeight(setup, 'desk');
+  return <>{setup.spaces?.map((space, index) => <Space key={index} space={space} index={index} y={y} />)}</>;
+}
+
 export default function TabletopScene({ setup }: { setup: Setup }) {
-  const { hub, audioInterface, laptop } = devicePositions(setup);
+  const { hub, audioInterface, laptop, charger } = devicePositions(setup);
   return (
     <group scale={0.001}>
       {laptop && setup.laptop && (
@@ -237,6 +284,12 @@ export default function TabletopScene({ setup }: { setup: Setup }) {
           <Interface model={setup.audioInterface.model} />
         </group>
       )}
+      {charger && setup.charger && (
+        <group name="charger" position={[charger.position[0], charger.y, charger.position[1]]} userData={{ dragSection: 'charger' }}>
+          <Charger />
+        </group>
+      )}
+      <Spaces setup={setup} />
     </group>
   );
 }

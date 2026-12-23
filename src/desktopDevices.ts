@@ -14,6 +14,10 @@ export const keyboards = {
     source: 'https://www.keychron.com/blogs/news/keychron-q3-max-review-guide' },
   q6: { name: 'Keychron Q6 Max · Full size', width: 446, depth: 137, height: 20.1, angle: 5.2,
     source: 'https://www.keychron.com/products/keychron-q6-max-qmk-via-wireless-custom-mechanical-keyboard' },
+  // 291 × 103 × 34.5 mm, 61-key ANSI, from the POK3R manual's specification table. The typing angle is not
+  // published: case height and angle are estimated so the modeled overall height matches 34.5 mm.
+  pok3r: { name: 'Vortex POK3R · 60%', width: 291, depth: 103, height: 15.3, angle: 4,
+    source: 'https://cdn.shopify.com/s/files/1/0575/2278/2371/files/THE_NEW_POK3R.pdf#page=1' },
 } as const;
 
 export const mouseSpec = {
@@ -21,6 +25,17 @@ export const mouseSpec = {
   width: 63.5, depth: 125, height: 40,
   source: 'https://support.logi.com/hc/en-001/articles/15235304069783-Specification-G-PRO-X-Superlight-2-Lightspeed-Gaming-Mouse',
 } as const;
+export const mice = {
+  superlight: mouseSpec,
+  // Logitech lists height 132.5, width 99.8 and depth 51.4 mm; its "height" is the front-to-back length.
+  // The ball size and shell contours are estimated.
+  mxErgo: { name: 'Logitech MX Ergo trackball', width: 99.8, depth: 132.5, height: 51.4,
+    source: 'https://support.logi.com/hc/en-ca/articles/360023463493-Mx-Ergo-Wireless-Trackball-Technical-Specifications' },
+} as const;
+export type MouseId = keyof typeof mice;
+export const mouseIds = Object.keys(mice) as MouseId[];
+// Saved setups store `true` for the original mouse.
+export const mouseOf = (mouse: true | MouseId | undefined): MouseId => mouse === true || !mouse ? 'superlight' : mouse;
 export const mouseAngle = 0.12;
 export const mouseZ = -16;
 export type DeviceOffset = [x: number, z: number];
@@ -33,12 +48,15 @@ export interface Keycap { label: string; x: number; z: number; width: number; de
 
 export function keyboardLayout(id: KeyboardId) {
   const { width, depth } = keyboards[id];
-  const compact = id === 'q4' || id === 'q2' || id === 'q1';
+  const sixty = id === 'q4' || id === 'pok3r';
+  const compact = sixty || id === 'q2' || id === 'q1';
   const arrows = id === 'q2' || id === 'q1';
-  const hasFunction = id !== 'q4' && id !== 'q2';
+  const hasFunction = !sixty && id !== 'q2';
   const keys: Keycap[] = [];
-  const left = -width / 2 + (id === 'q4' ? 8 : compact ? 9 : 7);
-  const startZ = depth / 2 - (hasFunction ? 13 : 22.4) - 4 * keyPitch;
+  // The POK3R's 15-unit rows fill its case, leaving an even 2.6 mm bezel either side.
+  const left = -width / 2 + (id === 'q4' ? 8 : sixty ? (width - 15 * keyPitch) / 2 : compact ? 9 : 7);
+  // Five rows fill the POK3R's 103 mm case, so they are centered front to back.
+  const startZ = depth / 2 - (id === 'pok3r' ? (depth - 4 * keyPitch) / 2 : hasFunction ? 13 : 22.4) - 4 * keyPitch;
   function key(label: string, x: number, z: number, units = 1, rows = 1) {
     const accent = label === 'Esc' || label === 'Enter';
     const alpha = label.length === 1 && !'←↑↓→'.includes(label);
@@ -85,35 +103,38 @@ export function keyboardLayout(id: KeyboardId) {
     key('Enter', 21.75, 3.5, 1, 2);
     row(['M1', 'M2', 'M3'], -1.24, 18.75);
   }
-  const knob = id === 'q4' ? undefined : {
+  const knob = sixty ? undefined : {
     x: id === 'q2' ? left + 15.8 * keyPitch : id === 'q1' ? left + 15.8 * keyPitch : width / 2 - 17,
     z: startZ + (id === 'q2' ? 0 : -1.24) * keyPitch,
   };
   return { keys, knob };
 }
 
-const mouseCenter = (keyboard: KeyboardId) => keyboards[keyboard].width / 2 + 125;
+// Keeps the original mouse's 93.25 mm gap from the keyboard for every mouse.
+const mouseCenter = (keyboard: KeyboardId, mouse: MouseId) => keyboards[keyboard].width / 2 + 93.25 + mice[mouse].width / 2;
 
-export function desktopDevicePlacement(deskId: DeskId, keyboard: KeyboardId) {
+export function desktopDevicePlacement(deskId: DeskId, keyboard: KeyboardId, mouse: MouseId = 'superlight') {
   const { front } = deskGeometry(deskId, 0);
-  return { z: front - 130, mouseX: mouseCenter(keyboard) };
+  return { z: front - 130, mouseX: mouseCenter(keyboard, mouse) };
 }
 
-export function keyboardFootprint(keyboard: KeyboardId) {
+export function keyboardFootprint(keyboard: KeyboardId, mouse: MouseId = 'superlight') {
   const { width, depth, height, angle } = keyboards[keyboard];
-  const mouseX = mouseCenter(keyboard);
-  const mx = (mouseSpec.width * Math.cos(mouseAngle) + mouseSpec.depth * Math.sin(mouseAngle)) / 2;
-  const mz = (mouseSpec.depth * Math.cos(mouseAngle) + mouseSpec.width * Math.sin(mouseAngle)) / 2;
+  const spec = mice[mouse];
+  const mouseX = mouseCenter(keyboard, mouse);
+  const mx = (spec.width * Math.cos(mouseAngle) + spec.depth * Math.sin(mouseAngle)) / 2;
+  const mz = (spec.depth * Math.cos(mouseAngle) + spec.width * Math.sin(mouseAngle)) / 2;
   return {
     left: width / 2, right: mouseX + mx,
     back: Math.max(depth / 2, mz - mouseZ), front: Math.max(depth / 2, mouseZ + mz),
-    height: Math.max(mouseSpec.height, height + depth * Math.tan(angle * Math.PI / 180) + 12),
+    height: Math.max(spec.height, height + depth * Math.tan(angle * Math.PI / 180) + 12),
   };
 }
 
 export function clampDeviceOffset(deskId: DeskId, keyboard: KeyboardId,
-  offset: DeviceOffset = [0, 0], surface: Partial<Pick<Setup, 'monitors' | 'riser' | 'magpad'>> = {}): DeviceOffset {
-  const { z } = desktopDevicePlacement(deskId, keyboard);
-  const point = nearestPosition({ deskId, ...surface }, keyboardFootprint(keyboard), [offset[0], z + offset[1]]);
+  offset: DeviceOffset = [0, 0], surface: Partial<Pick<Setup, 'monitors' | 'riser' | 'magpad' | 'mouse'>> = {}): DeviceOffset {
+  const mouse = mouseOf(surface.mouse);
+  const { z } = desktopDevicePlacement(deskId, keyboard, mouse);
+  const point = nearestPosition({ deskId, ...surface }, keyboardFootprint(keyboard, mouse), [offset[0], z + offset[1]]);
   return point ? [point[0], point[1] - z] : [0, 0];
 }

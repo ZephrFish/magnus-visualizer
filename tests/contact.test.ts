@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deskIds } from '../src/catalog';
 import { contactMessage, contacts, guardCover, guardMonitors } from '../src/contact';
-import { headSwivel, makeLayout, presetIds, screenRig, type MonitorLayout, type Pose } from '../src/monitors';
+import { headSwivel, makeLayout, presetFits, presetIds, screenRig, type MonitorLayout, type Pose } from '../src/monitors';
 import { defaultSetup } from '../src/setup';
 
 function pose(layout: MonitorLayout, index: number, next: Partial<Pose>): MonitorLayout {
@@ -11,7 +11,7 @@ function pose(layout: MonitorLayout, index: number, next: Partial<Pose>): Monito
 
 describe('preview collision geometry', () => {
   it.each(presetIds)('keeps the %s starting layout clear of the desk and neighboring parts', (preset) => {
-    for (const deskId of deskIds) {
+    for (const deskId of deskIds.filter(id => presetFits(preset, id))) {
       const model = { ...defaultSetup, deskId, monitors: makeLayout(preset) };
       expect(contacts(model), deskId).toEqual([]);
       expect(guardCover(model, 100), deskId).toEqual({ cover: 100, hit: undefined });

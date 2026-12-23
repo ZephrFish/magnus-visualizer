@@ -1,5 +1,5 @@
 import { fitMonitorResize } from './monitorResize';
-import { tabletop } from './tabletop';
+import { addSpace, freeDeskArea, tabletop } from './tabletop';
 import { ProductCard } from './panels/ProductCard';
 import { peripheralPatch, PeripheralDetails, peripheralLabels } from './panels/PeripheralDetails';
 import { adapter, webcams } from './webcams';
@@ -11,7 +11,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, Undo2, Upload, Usb, X, Save } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, BatteryCharging, SquareDashed, Undo2, Upload, Usb, X, Save } from 'lucide-react';
 import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -22,7 +22,7 @@ import SetupLibrary from './sharing/SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeMountSurface, makeLaptopLayout, makeLayout, screenRig, supportsRiserMount,
-  type MonitorLayout } from './monitors';
+  presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
 import { toggleBoomTuck, checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, spaceSeparateArms, spaceSharedArm, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
@@ -31,7 +31,7 @@ import { hasCables, powerStripSpec, rgbOutlet } from './powerStrip';
 import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
-import { keyboards, mouseSpec } from './desktopDevices';
+import { keyboards, mice, mouseOf } from './desktopDevices';
 import { boomRearSlots, boomSpec, defaultBoomPose, speakers, type SpeakerModel, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
 import { riserPlacement, riserSpec } from './riser';
 import { fitOnInstalledRiser, fitRiser } from './riserFit';
@@ -60,7 +60,7 @@ const viewLabels: Record<View, string> = {
   perspective: 'Perspective', front: 'Front', rear: 'Rear', top: 'Top', tray: 'Tray', mount: 'Clamps',
 };
 
-const peripheralIcons = { keyboardMouse: Keyboard, laptop: Laptop, hub: Usb, audioInterface: SlidersHorizontal } as const;
+const peripheralIcons = { keyboardMouse: Keyboard, laptop: Laptop, hub: Usb, audioInterface: SlidersHorizontal, charger: BatteryCharging, spaces: SquareDashed } as const;
 
 const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
@@ -157,6 +157,8 @@ export default function App() {
     { id: 'laptop', label: peripheralLabels.laptop, installed: !!active.laptop, available: true, icon: peripheralIcons.laptop },
     { id: 'hub', label: peripheralLabels.hub, installed: !!active.hub, available: true, icon: peripheralIcons.hub },
     { id: 'audioInterface', label: peripheralLabels.audioInterface, installed: !!active.audioInterface, available: true, icon: peripheralIcons.audioInterface },
+    { id: 'charger', label: peripheralLabels.charger, installed: !!active.charger, available: true, icon: peripheralIcons.charger },
+    { id: 'spaces', label: peripheralLabels.spaces, installed: !!active.spaces, available: true, icon: peripheralIcons.spaces },
     { id: 'riser', label: 'Desk riser', installed: !!riser, available: true },
     { id: 'mat', label: 'MAGPAD', installed: !!magpad, available: true },
     { id: 'pc', label: 'PC mount', installed: !!pcMount, available: true },
@@ -199,6 +201,11 @@ export default function App() {
     keyboardMouse: enabled => change(peripheralPatch('keyboardMouse', enabled)),
     hub: enabled => change(peripheralPatch('hub', enabled)),
     audioInterface: enabled => change(peripheralPatch('audioInterface', enabled)),
+    charger: enabled => change(peripheralPatch('charger', enabled)),
+    spaces: enabled => {
+      const zone = enabled && addSpace(active, 'zone');
+      change({ spaces: zone ? [zone] : undefined });
+    },
   };
   const riserX = riser && Math.round(riserPlacement(deskId, riser.x).x);
   const { boomArm, micModel, boomX, boomPose, speakerStands, speakerModel, speakerAim, speakerPositions } = active;
@@ -209,6 +216,10 @@ export default function App() {
     'Existing overlap between ' + existingContact.first + ' and ' + existingContact.second + '. Move them apart.'
   )) || (rgbStrip && active.magrgb && rgbOutlet(active) === undefined
     ? 'All six AC sockets are in use. MAGRGB is unplugged.' : undefined);
+  const freeDesk = useMemo(() => freeDeskArea(active), [active]);
+  const zones = active.spaces?.filter(space => space.kind === 'zone') ?? [];
+  const layoutName = monitors.preset in presets ? presets[monitors.preset as keyof typeof presets] : undefined;
+  const unlistedArms = monitors.screens.filter((_, index) => unsupportedOnRiser(monitors, index)).length;
   const resetCamera = () => setCameraReset((count) => count + 1);
   const reportContact = useCallback((hit?: Contact) => {
     setSnapStatus('');
@@ -480,6 +491,7 @@ export default function App() {
     const current = useStore.getState().active;
     if (current.monitors !== before.monitors || current.cover !== before.cover || current.height !== before.height ||
         current.laptop !== before.laptop || current.hub !== before.hub || current.audioInterface !== before.audioInterface ||
+        current.charger !== before.charger || current.spaces !== before.spaces ||
         current.riser !== before.riser || current.hanger !== before.hanger || current.deviceOffset !== before.deviceOffset ||
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
@@ -597,7 +609,7 @@ export default function App() {
               <button className="row" onClick={()=>open('info')}><Info/> Dimensions & sources</button>
             </div>
             <div className="control-group configuration-panel" {...sectionProps('monitors')}>
-              <MonitorLayouts current={laptopOnly ? 'laptop' : monitors.preset} browsing={browsingLayouts}
+              <MonitorLayouts current={laptopOnly ? 'laptop' : monitors.preset} deskId={active.deskId} browsing={browsingLayouts}
                 browse={() => { setBrowsingLayouts(true); setMonitorDragMode('position'); setPicked(undefined); }}
                 choose={choosePreset} />
               {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
@@ -605,7 +617,7 @@ export default function App() {
                   <p className="secondary swivel-tip"><span className="swivel-keys">Hold <kbd>⌘ Command</kbd> or <kbd>Ctrl</kbd> and drag a screen sideways to swivel it.</span>
                     <span className="swivel-touch">Drag a screen sideways with two fingers to swivel it.</span>
                   </p>}
-          <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
+          <MonitorEditor key={monitors.preset + selectedScreen} model={active} layout={monitors} deskId={deskId} riser={riser}
             selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors}
             mountOptions={<>
           {monitors.screens.some((_, index) => {
@@ -632,7 +644,8 @@ export default function App() {
                 {accessories.filter(item => categories[item.id] === panel).map(item =>
                   <ProductCard key={item.id} {...item} open={() => open(item.id)} setInstalled={setInstalled[item.id]} />)}
               </div>}
-            {(selectedAccessory === 'laptop' || selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface') &&
+            {(selectedAccessory === 'laptop' || selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface' ||
+              selectedAccessory === 'charger' || selectedAccessory === 'spaces') &&
               <PeripheralDetails id={selectedAccessory} setup={active} change={change} />}
               <div {...accessoryPanel('riser')}>
                 {riser && <div className="accessory-detail-options">
@@ -877,17 +890,18 @@ export default function App() {
             <p className="secondary">The preview traces one {monitorCableSpec.diameter} mm power cable per monitor through its arm guides to an AC socket on the strip. With a PC mounted, separate display leads run through both arm guides to the graphics card. Secretlab recommends at least 1.8 m for a mounted PC, 2 m with a riser and 2.3 m for upper-row displays. Connector positions, the drop over the rear tray lip, bends and slack are estimated. <a href={monitorCableSpec.armGuide} target="_blank" rel="noreferrer">Arm routing guide</a> · <a href={monitorCableSpec.verticalGuide} target="_blank" rel="noreferrer">Vertical Stand guide</a> · <a href={monitorCableSpec.deskGuide} target="_blank" rel="noreferrer">Desk routing guide</a></p>
           </details>}
           {[active.hub && tabletop.hub[active.hub.model],
-            active.audioInterface && tabletop.audioInterface[active.audioInterface.model]].map(item => item &&
+            active.audioInterface && tabletop.audioInterface[active.audioInterface.model],
+            active.charger && tabletop.charger[active.charger.model]].map(item => item &&
             <details key={item.name}>
               <summary>{item.name}</summary>
-              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} Cable routing into the tray is simulated. <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
+              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} {item.name.startsWith('Anker') ? '' : 'Cable routing into the tray is simulated.'} <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
             </details>)}
           {active.keyboard && <details>
             <summary>Keyboard and mouse dimensions</summary>
             {active.keyboard && <p className="secondary">{keyboards[active.keyboard].name}, {keyboards[active.keyboard].width} × {keyboards[active.keyboard].depth} mm.
-              Keycap profiles and case details are estimated from product references. <a href={keyboards[active.keyboard].source} target="_blank" rel="noreferrer">Keychron specifications</a></p>}
-            {active.mouse && <p className="secondary">{mouseSpec.name}, {mouseSpec.width} × {mouseSpec.depth} × {mouseSpec.height} mm.
-              The shell contours and controls are estimated from product views. <a href={mouseSpec.source} target="_blank" rel="noreferrer">Logitech specifications</a></p>}
+              Keycap profiles and case details are estimated from product references. <a href={keyboards[active.keyboard].source} target="_blank" rel="noreferrer">{active.keyboard === 'pok3r' ? 'Vortex manual' : 'Keychron specifications'}</a></p>}
+            {active.mouse && <p className="secondary">{mice[mouseOf(active.mouse)].name}, {mice[mouseOf(active.mouse)].width} × {mice[mouseOf(active.mouse)].depth} × {mice[mouseOf(active.mouse)].height} mm.
+              The shell contours and controls are estimated from product views. <a href={mice[mouseOf(active.mouse)].source} target="_blank" rel="noreferrer">Logitech specifications</a></p>}
           </details>}
           {hasMonitor && active.cableKit && <details>
             <summary>Cable anchor and sheath dimensions</summary>
@@ -1008,6 +1022,17 @@ export default function App() {
                 {hideDisplays && !isolate && <button type="button" className="button" onClick={() => setHideDisplays(false)}>Show displays</button>}
               </div>}
             </div>
+              {!isolate && <div className="layout-chips">
+                {layoutName && <span>{layoutName}</span>}
+                {unlistedArms > 0 && <span className="warn">{unlistedArms === 1 ? '1 arm' : unlistedArms + ' arms'} not listed for the riser</span>}
+              </div>}
+              {!isolate && <dl className="desk-status" aria-label="Desk status">
+                <div><dt>Free desktop</dt><dd>{Math.round(freeDesk.share * 100)}%</dd></div>
+                <div className="wide"><dt>Largest clear area</dt><dd>{freeDesk.largest.width} × {freeDesk.largest.depth} mm</dd></div>
+                {zones.length > 0 && <div className="wide"><dt>Work zone</dt><dd>{zones.map(zone => zone.width + ' × ' + zone.depth).join(', ')} mm reserved</dd></div>}
+                <div><dt>Collisions</dt><dd className={existingContact ? 'bad' : 'ok'}>{existingContact ? 'Overlap' : 'None'}</dd></div>
+                <p className="hint wide">Drag items on the desk to move them</p>
+              </dl>}
               <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
                 snapStatus && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
           </section>
