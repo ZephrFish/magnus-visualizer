@@ -173,8 +173,10 @@ svg {stroke-width:1.7;flex-shrink:0}
 main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradient(ellipse at 50% 58%,#45484f,#24262c 60%,#14161b)}
 .viewer,.scene{position:absolute;inset:0}
 .scene{top:8px}
-/* Keep the same framing when panels open and close. The canvas still spans the entire scene. */
-.camera-frame{position:absolute;inset:0 0 0 var(--frame-left);pointer-events:none}
+/* Resolve camera insets at the root, before menu states override the layout
+   variables on main. A resize must use the same frame with any panel open. */
+:root{--camera-left:var(--frame-left);--camera-sheet:var(--sheet,0px)}
+.camera-frame{position:absolute;inset:0 0 0 var(--camera-left);pointer-events:none}
 .scene-message{height:100%;display:grid;place-items:center;text-align:center}
 .controls,.dock,.views,.incoming,.viewer-status:not(:empty){position:absolute;background:var(--glass);border:var(--border);box-shadow:0 12px 32px #0003;z-index:2}
 .views{right:var(--edge);top:var(--edge);height:42px;border-radius:12px;padding:0 14px}
@@ -227,15 +229,15 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .viewer-status{bottom:78px;pointer-events:none;width:max-content}
 .movement-status{color:#ffdaa0}
 .snap-status{color:#8aeadf}
-@media(max-width:760px), (max-width:1024px) and (orientation:portrait), (max-width:1024px) and (max-height:525px){
- :root{--control-height:44px;--bar:54px;--edge:10px;--rail:72px;--frame-left:calc(var(--edge) + var(--rail));--sheet:39dvh}
+@media(max-width:760px), (max-width:1024px) and (orientation:portrait), (max-height:480px) and (max-width:1024px){
+ :root{--bar:54px;--edge:10px;--rail:72px;--frame-left:calc(var(--edge) + var(--rail));--sheet:39dvh}
  .bar{padding:0 9px;gap:1px}
  .bar button{height:44px}
  .panel-title button{min-width:44px;height:44px}
  .controls input:not([type=checkbox]),.controls select{font-size:16px}
  .size-grid button,.monitor-tabs button,.monitor-tools button{min-height:44px}
  .bar h1{font-size:16px;padding:0;border:0;margin:0}
- .bar button{padding:0 6px;font-size:12px;gap:2px}
+ .bar button{padding:0 5px;font-size:12px;gap:2px;white-space:nowrap}
  .bar .save,.bar .primary{padding:0 8px;margin-left:3px}
  .bar .save svg{display:block}
  .bar button span{display:none}
@@ -257,13 +259,17 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  /* Reserve the sheet in the camera projection, never in the touch surface. */
  .scene{inset:0}
  .scene canvas{touch-action:none;-webkit-user-select:none;user-select:none}
- .camera-frame{top:34px;bottom:calc(var(--sheet) + var(--edge))}
+ .camera-frame{top:34px;bottom:calc(var(--camera-sheet) + var(--edge))}
  .viewer-status{bottom:calc(var(--sheet) + 72px)}
  .scene-tools{bottom:calc(var(--sheet) + var(--edge) + 4px)}
 }
-@media(min-width:600px) and (max-width:1024px) and (max-height:525px) and (orientation:landscape){
- main{--sheet:0px}
- .dock{max-height:calc(100% - 2 * var(--edge))}
+@media(max-width:435px){.bar h1 span{display:none}}
+@media(max-width:374px){.bar h1{display:none}}
+@media(min-width:560px) and (max-width:1024px) and (max-height:480px){
+ :root{--sheet:0px;--width:clamp(220px,34vw,304px);--frame-left:calc(var(--panel-left) + var(--width) + 8px)}
+ .controls{top:var(--edge);left:var(--panel-left);right:auto;width:var(--width);max-height:calc(100% - 2 * var(--edge))}
+ .sidebar-collapsed{--frame-left:0px}
+ .dock button{flex-basis:46px}
 }
 
 /* Monitor layout picker and focused display editor */
@@ -333,7 +339,6 @@ h1,h2,.panel-title h2,.bar h1{font-family:"Space Grotesk",Inter,ui-sans-serif,sy
 .panel-body{padding:2px 20px 20px}
 .camera-frame{inset:0 var(--frame-right) 64px var(--frame-left)}
 .views{right:calc(var(--frame-right) + var(--edge));border-radius:8px;height:40px}
-.monitor-toolbar{right:calc(var(--frame-right) + var(--edge))}
 .incoming,.scene-tools,.viewer-status{left:calc((100% + var(--frame-left) - var(--frame-right)) / 2);max-width:calc(100% - var(--frame-left) - var(--frame-right) - 24px)}
 .scene-tools{bottom:calc(var(--edge) + 76px)}
 .viewer-status{bottom:calc(var(--edge) + 136px)}
@@ -368,3 +373,4 @@ h1,h2,.panel-title h2,.bar h1{font-family:"Space Grotesk",Inter,ui-sans-serif,sy
  main:has(.monitor-toolbar) .desk-status{display:none}
 }
 @media(max-width:1024px) and (max-height:525px){.layout-chips,.desk-status .wide,main:has(.monitor-toolbar) .desk-status{display:none}.sidebar-toggle{right:auto}}
+@media(min-width:560px) and (max-width:1024px) and (max-height:480px){.monitor-focus{--frame-left:0px}.monitor-focus .controls{top:0;left:auto;right:0}}

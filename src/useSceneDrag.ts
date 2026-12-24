@@ -6,7 +6,8 @@ import { productNames } from './studio';
 import { highlightAccessory } from './accessoryHover';
 import { Euler, Matrix4, Mesh, Plane, Quaternion, Raycaster, Vector2, Vector3, type Object3D } from 'three';
 import { DESK_HEIGHT } from './catalog';
-import { armPoints, poses, tiltRange, screenRig, type Pose } from './monitors';
+import { tiltPose } from './monitorTools';
+import { armPoints, poses, screenRig, type Pose } from './monitors';
 import { dragArmPose, dragMonitorPose, type ArmSection } from './armDragPose';
 import { coverRotation, deskGeometry, mm, preview as dimensions } from './geometry';
 import { guardBoomPose, guardBoomSlide, guardSpeakerAim, guardSpeakerSlide, guardCover, guardHanger, guardHeight, guardMonitors, guardRiser, headRotation, withPose, type Contact } from './contact';
@@ -22,7 +23,7 @@ import { monitorSnapDistance, monitorSnapGuide, nearestMonitorSnap, screenBounds
 type Section = ArmSection | 'clamp' | 'screen' | 'rotation' | 'lid' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'pc' | 'mac' | 'space' | 'desktop-devices' | 'boom-clamp' | 'boom-mic' | 'speaker-aim' | 'speaker-slide' | 'light-height';
 type Pixel = readonly [number, number];
 export type Adjustment = Pick<Setup, 'monitors' | 'cover' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'pc' | 'mac' | 'spaces' | 'deviceOffset' | 'boomX' | 'boomPose' | 'speakerAim' | 'speakerPositions' | 'ergoArchHeight'>;
-export type MonitorDragMode = 'position' | 'slide' | 'aim' | 'tilt' | 'rotate' | 'fine';
+export type MonitorDragMode = 'position' | 'slide' | 'aim' | 'tilt' | 'fine';
 
 interface Grip {
   index: number;
@@ -38,6 +39,7 @@ interface Drag {
   adjust: (current: Adjustment, x: number, y: number) => { update: Adjustment; hit?: Contact; guide?: SnapGuide };
   update: Adjustment;
   moved: boolean;
+  swivel: boolean;
   last?: Pixel;
   guide?: SnapGuide;
 }
@@ -85,7 +87,6 @@ export function useSceneDrag(
   cameraReset: number,
   monitorDragMode: MonitorDragMode,
   readOnly = false,
-  snapScreens = true,
 ) {
   const { camera, gl, scene } = useThree();
   const [hover, setHover] = useState<Grip | null>(null);
@@ -96,6 +97,7 @@ export function useSceneDrag(
     if (readOnly) return;
     const canvas = gl.domElement;
     const initialCursor = canvas.style.cursor;
+    const popup = canvas.closest<HTMLElement>('.popup-mode');
     const raycaster = new Raycaster();
     const screenPoint = new Vector2();
     const fineAdjustments = monitorDragMode === 'fine';
@@ -189,7 +191,7 @@ export function useSceneDrag(
 
       const { index, section, hit } = picked;
       // Keyboard modifiers are sampled only at the start of the drag.
-      const dragSnap = snapScreens && !event.shiftKey;
+      const dragSnap = !event.shiftKey;
       const forcedSwivel = fineAdjustments || event.ctrlKey || event.metaKey;
       const bounds = canvas.getBoundingClientRect();
       const transform = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -201,7 +203,7 @@ export function useSceneDrag(
       const initial = { monitors: layout, cover, height, riser, hanger, hub, audioInterface, laptop, charger, pc, mac, spaces, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight };
       const collisionModel = (current: Adjustment) => ({ ...current, deskId, ethernet, pcMount, casters, boomArm, micModel, speakerModel, speakerStands });
       const adjust = makeAdjustment();
-      drag = { pointer: event.pointerId, start: [event.clientX, event.clientY], index, section, adjust, update: initial, moved: false };
+      drag = { pointer: event.pointerId, start: [event.clientX, event.clientY], index, section, adjust, update: initial, swivel: forcedSwivel, moved: false };
       if (section === 'screen' && event.pointerType === 'touch') {
         drag.touch = { x: event.clientX, swivel: pose => makeAdjustment(pose) };
       }
@@ -441,12 +443,8 @@ export function useSceneDrag(
         const applyPose = (current: Adjustment, next: Pose) => check(current, withPose(current.monitors, index, next));
         if (section === 'screen') {
           const mode = forcedSwivel || swivelStart ? 'aim' : layout.screens[index].laptop ? 'position' : monitorDragMode;
-          if (mode === 'tilt' || mode === 'rotate') {
-            const key = mode === 'tilt' ? 'tilt' : 'roll';
-            const range = mode === 'tilt' ? tiltRange(rig.mount) : poses.roll;
-            return (current, x, y) => applyPose(current, {
-              ...pose, [key]: bounded(pose[key] - (mode === 'tilt' ? y : x) * 0.45, range.min, range.max),
-            });
+          if (mode === 'tilt') {
+            return (current, _, y) => applyPose(current, tiltPose(pose, rig.mount, y));
           }
           if (mode !== 'aim') {
             const gripOffset = hit.clone().sub(translated(rig.vesa));
@@ -577,6 +575,10 @@ export function useSceneDrag(
       if (!drag.moved && Math.hypot(x, y) < 3) return;
       if (drag.last?.[0] === x && drag.last[1] === y) return;
       drag.last = [x, y];
+      if (!drag.moved && popup && drag.section === 'screen') {
+        const swivel = touch?.second || drag.swivel || monitorDragMode === 'aim';
+        popup.dataset.screenDrag = swivel || monitorDragMode === 'tilt' ? 'adjust' : 'move';
+      }
       drag.moved = true;
       const { update, hit, guide } = drag.adjust(drag.update, x, y);
       drag.update = update;
@@ -588,6 +590,7 @@ export function useSceneDrag(
 
     function finish(save: boolean) {
       if (!drag) return;
+      if (popup) delete popup.dataset.screenDrag;
       const complete = drag;
       drag = null;
       for (const id of [complete.pointer, complete.touch?.second?.id]) {
@@ -652,7 +655,7 @@ export function useSceneDrag(
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
-  }, [readOnly, snapScreens, boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, hub, audioInterface, laptop, charger, pc, mac, spaces, mouse, deviceOffset, ethernet, gl, hanger, height, keyboard, magpad, layout, monitorDragMode,
+  }, [readOnly, boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, hub, audioInterface, laptop, charger, pc, mac, spaces, mouse, deviceOffset, ethernet, gl, hanger, height, keyboard, magpad, layout, monitorDragMode,
     pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
 
   return { hover, preview, guide };

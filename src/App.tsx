@@ -13,7 +13,7 @@ import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
 import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, BatteryCharging, Cpu, Server, SquareDashed, Undo2, Upload, Usb, X, Save } from 'lucide-react';
-import { sections, categories, togglePanel, type Panel, type Section, type Target, type AccessoryId } from './studio';
+import { sections, categories, togglePanel, sidebarAfterPanelChange, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
 import { Component, useEffect, lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -23,7 +23,7 @@ import SetupLibrary from './sharing/SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeMountSurface, makeLaptopLayout, makeLayout, screenRig, supportsRiserMount,
-  monitorIndices, presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
+  presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
 import { toggleBoomTuck, checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, spaceSeparateArms, spaceSharedArm, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
@@ -78,13 +78,11 @@ export default function App() {
   const [monitorDragMode, setMonitorDragMode] = useState<MonitorDragMode>('position');
   const [showJaws, setShowJaws] = useState(false);
   const [browsingLayouts, setBrowsingLayouts] = useState(false);
-  const [snapScreens, setSnapScreens] = useState(true);
-  const [toolPreview, setToolPreview] = useState<MonitorLayout>();
-  const [alignOpen, setAlignOpen] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
   const [snapStatus, setSnapStatus] = useNotice(2000);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [monitorMenuOpen, setMonitorMenuOpen] = useState(false);
   const [panel, setPanel] = useState<Panel | undefined>('desk');
   const [saveRequest, setSaveRequest] = useState(0);
   const [picked, setPicked] = useState<Target>();
@@ -101,7 +99,8 @@ export default function App() {
       setIsolate(false);
     }
     setBrowsingLayouts(false);
-    if (next) setSidebarCollapsed(false);
+    setSidebarCollapsed(sidebarAfterPanelChange(next, menuHidden));
+    setMonitorMenuOpen(false);
     setPanel(next);
     setSaveRequest(0);
     setPicked(undefined);
@@ -120,7 +119,6 @@ export default function App() {
   useEffect(()=>{
     function key(e: KeyboardEvent) {
       if(incoming || document.querySelector('dialog[open]')) return;
-      if(e.key==='Escape') open();
       if(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='z'){
         e.preventDefault();
@@ -148,7 +146,7 @@ export default function App() {
   const lightCompatible = monitors.screens.some(acceptsErgoArch);
   const cameraSpec = lightCompatible && active.ergoArch && active.webcam && webcams[active.webcam];
   const hasMonitor = monitors.screens.some((screen) => !screen.laptop);
-  const screenIndices = monitorIndices(monitors);
+  const screenIndices = monitors.screens.flatMap((screen, index) => screen.laptop ? [] : [index]);
   const rgbStrip = magrgbGeometry(deskId);
   const hasLaptop = monitors.screens.some((screen) => screen.laptop);
   const laptopOnly = monitors.preset === 'single' && hasLaptop;
@@ -531,9 +529,17 @@ export default function App() {
   }, [change]);
   const showToolbar = panel === 'monitors' && !browsingLayouts && !isolate && !hideDisplays &&
     monitorDragMode !== 'fine' && screenIndices.includes(selectedScreen);
+  const menuHidden = sidebarCollapsed || (showToolbar && !monitorMenuOpen);
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !incoming && !document.querySelector('dialog[open]')) open();
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [incoming, menuHidden]);
   const sceneSetup: Setup = isolate
     ? { ...active, view: 'tray', camera: undefined }
-    : showToolbar && toolPreview ? { ...active, monitors: toolPreview } : active;
+    : active;
   const visibleView = sceneSetup.view;
   const traySource = active.deskId === 'magnus-pro-compact' || active.deskId === 'magnus-pro-xxl'
     ? evidence.launch : evidence.tray;
@@ -583,11 +589,16 @@ export default function App() {
         <button className="save" aria-label="Save setup" onClick={()=>{open('library');setSaveRequest(saveRequest+1)}}><Save/><span>{temporary ? 'Save copy' : 'Save'}</span></button>
         <button className="primary" aria-label="Share" onClick={()=>open('share')}><Upload/><span>Share</span></button>
       </header>
-      <main className={sidebarCollapsed ? 'sidebar-collapsed' : undefined}>
-        <button className="views sidebar-toggle" aria-controls="categories configuration"
-          aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Show menu' : 'Hide menu'}
-          onClick={() => setSidebarCollapsed(value => !value)}>
-          {sidebarCollapsed ? <><PanelLeftOpen/> Menu</> : <PanelLeftClose/>}
+      <main className={sidebarCollapsed ? 'sidebar-collapsed' : showToolbar && !monitorMenuOpen ? 'monitor-focus' : undefined}>
+        <button className="views sidebar-toggle" aria-controls={showToolbar ? 'categories' : 'categories configuration'}
+          aria-expanded={!menuHidden} aria-label={menuHidden ? 'Show menu' : 'Hide menu'}
+          onClick={() => {
+            if (showToolbar) {
+              setSidebarCollapsed(false);
+              setMonitorMenuOpen(menuHidden);
+            } else setSidebarCollapsed(value => !value);
+          }}>
+          {menuHidden ? <><PanelLeftOpen/> Menu</> : <PanelLeftClose/>}
         </button>
         <button className="views" onClick={()=>open(togglePanel(panel, 'view', sidebarCollapsed))}><Box/> View <ChevronDown size={15}/></button>
         <nav id="categories" className="dock" aria-label="Configuration categories">
@@ -1043,17 +1054,17 @@ export default function App() {
           </div>
         </section>
           <section className="viewer" onClick={event => { if (event.target === event.currentTarget) open(); }} aria-label="Desk preview" ref={previewRef}>
-            <div className="scene">
+            <div className="scene popup-mode">
               <ViewportBoundary>
                 <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
-                  <DeskScene modelRef={modelRef} showNumbers={showToolbar && alignOpen} selection={showToolbar ? 'monitors' : picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
+                  <DeskScene modelRef={modelRef} selection={showToolbar ? 'monitors' : picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
                       if (sidebarCollapsed || target !== panel) open(target);
                       setPicked(target);
                       if (target === 'monitors') {
                         setBrowsingLayouts(false);
                         if (index !== undefined) setSelectedScreen(index);
                       }
-                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} snapScreens={snapScreens}
+                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays}
                     monitorDragMode={showToolbar || monitorDragMode === 'fine' ? monitorDragMode : 'position'}
                     showJaws={visibleView === 'mount' && showJaws}
                     cameraReset={cameraReset} onCameraChange={saveCamera} onAdjustment={saveAdjustment}
@@ -1061,12 +1072,11 @@ export default function App() {
                     onContact={reportContact} onLidMoving={reportLidMoving} />
                 </Suspense>
               </ViewportBoundary>
-              {showToolbar && <MonitorToolbar onAlignChange={setAlignOpen} key={monitors.preset + selectedScreen}
-                setup={active} screens={screenIndices} index={selectedScreen}
+              {showToolbar && <MonitorToolbar dismiss={() => open()} key={monitors.preset + selectedScreen}
+                setup={active} index={selectedScreen}
                 mode={monitorDragMode} setMode={setMonitorDragMode}
-                snap={snapScreens} toggleSnap={() => { setSnapScreens(!snapScreens); setSnapStatus(''); }}
-                ready={lidAtRest} report={reportContact} message={setMovementStatus} notify={setSnapStatus}
-                preview={setToolPreview} commit={monitors => change({ monitors })} />}
+                ready={lidAtRest} report={reportContact} notify={setSnapStatus}
+                commit={monitors => change({ monitors })} />}
               {(visibleView === 'tray' || visibleView === 'mount' || hideDisplays) && <div className="scene-tools">
                 {visibleView === 'tray' && <button type="button" className="button" aria-pressed={isolate}
                   onClick={showIsolation}>{isolate ? 'Show full desk' : 'Isolate tray'}</button>}

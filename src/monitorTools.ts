@@ -1,25 +1,19 @@
 import { guardMonitors, withPose } from './contact';
-import { makeLayout, poses, screenRig, tiltRange, type Pose } from './monitors';
+import { makeLayout, tiltRange, type MountKind, type Pose } from './monitors';
 import type { Setup } from './setup';
 
-export const angles = { aim: 'yaw', tilt: 'tilt', rotate: 'roll' } as const;
-export type AngleMode = keyof typeof angles;
-
-export function angleRange(setup: Setup, index: number, mode: AngleMode) {
-  return mode === 'tilt'
-    ? tiltRange(screenRig(setup.monitors, index, setup.deskId, setup.riser).mount)
-    : poses[angles[mode]];
+export function tiltPose(pose: Pose, mount: MountKind, dragY: number) {
+  const { min, max } = tiltRange(mount);
+  return { ...pose, tilt: Math.max(min, Math.min(max, pose.tilt - dragY * 0.45)) };
 }
 
-export function adjustMonitor(setup: Setup, index: number, mode?: AngleMode, value = 0) {
-  const layout = setup.monitors;
-  const pose = layout.screens[index].pose;
-  let target: Pose;
-  if (mode) {
-    const { min, max } = angleRange(setup, index, mode);
-    target = { ...pose, [angles[mode]]: Math.min(max, Math.max(min, value)) };
-  } else {
-    target = makeLayout(layout.preset, layout.singleMount, layout.dualMount).screens[index].pose;
+export function resetMonitor(setup: Setup, index: number) {
+  const { monitors } = setup;
+  const current = monitors.screens[index].pose;
+  const target = makeLayout(monitors.preset, monitors.singleMount, monitors.dualMount).screens[index].pose;
+  if ((Object.keys(target) as (keyof Pose)[]).every(key => current[key] === target[key])) {
+    return { monitors, hit: undefined };
   }
-  return guardMonitors(setup, withPose(layout, index, target), true);
+  const result = guardMonitors(setup, withPose(monitors, index, target), true);
+  return result.hit ? { monitors, hit: result.hit } : result;
 }

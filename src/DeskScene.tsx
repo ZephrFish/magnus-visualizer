@@ -1,3 +1,4 @@
+import { popupSide, type PopupSide } from './monitorPopup';
 import { listenForSceneTap } from './sceneTap';
 import MidTowerCase from './MidTowerCase';
 import EvoCase from './EvoCase';
@@ -13,7 +14,7 @@ import { coverGeometry, coverRotation, deskGeometry, integratedOutletFace, legGe
 import { type CameraPose, type Point, type Setup, type View } from './setup';
 import TabletopScene from './TabletopScene';
 import TabletopCables from './TabletopCables';
-import { monitorIndices, screenFaceDepth, screenSize } from './monitors';
+import { screenSize } from './monitors';
 import MonitorScene from './MonitorScene';
 import MonitorCableScene from './MonitorCableScene';
 import PowerStripScene from './PowerStripScene';
@@ -41,12 +42,10 @@ interface SceneProps {
   onPick: (target?: Target, index?: number) => void;
   selection?: Target;
   selectedScreen: number;
-  showNumbers?: boolean;
   setup: Setup;
   isolate: boolean;
   hideDisplays: boolean;
   monitorDragMode: MonitorDragMode;
-  snapScreens?: boolean;
   showJaws: boolean;
   cameraReset: number;
   onCameraChange: (pose: CameraPose) => void;
@@ -196,10 +195,10 @@ function EthernetScene({ deskId, height, extender }: {
   </group>;
 }
 
-function Desk({ modelRef, readOnly, setup: committed, snapScreens, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
+function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, monitorDragMode, showJaws, onAdjustment, onContact, onLidMoving,
   renderedLidAngle, setupLoad, cameraReset }: Omit<SceneProps, 'onCameraChange'>) {
   const { hover, preview: motion, guide } = useSceneDrag(committed, renderedLidAngle, onAdjustment, onContact, onLidMoving,
-    cameraReset, monitorDragMode, readOnly, snapScreens);
+    cameraReset, monitorDragMode, readOnly);
   const setup = motion ? { ...committed, ...motion } : committed;
   const desk = getDesk(setup.deskId);
   const colors = finishes[setup.finish];
@@ -513,35 +512,40 @@ function CameraRig({ setup, cameraReset, onCameraChange, frame }: Pick<SceneProp
       position: camera.position.toArray(),
       target: controls.target.toArray(),
     });
+    const popup = gl.domElement.closest<HTMLElement>('.popup-mode');
+    let settle: number | undefined;
+    const moving = () => {
+      if (!popup) return;
+      popup.dataset.moving = 'true';
+      clearTimeout(settle);
+      settle = window.setTimeout(() => { delete popup.dataset.moving; }, 150);
+    };
+    controls.addEventListener('change', moving);
     controls.addEventListener('end', saveCamera);
     return () => {
+      controls.removeEventListener('change', moving);
+      clearTimeout(settle);
+      if (popup) delete popup.dataset.moving;
       controls.removeEventListener('end', saveCamera);
       controls.dispose();
     };
   }, [camera, controls, gl, onCameraChange]);
 
-  // Project into a stable area clear of the dock and panels, while allowing
-  // orbit and pan across every exposed pixel when the controls are closed.
+  // Measure the available area only on mount, viewport resize or an explicit
+  // camera change. Menus overlay the scene without moving the projection.
   const framedAspect = useRef(0);
   useLayoutEffect(() => {
     const area = frame.current;
     if (!area || !('isPerspectiveCamera' in camera)) return;
     const { width, height } = size;
-    const project = () => {
-      const w = Math.max(1, area.clientWidth);
-      const h = Math.max(1, area.clientHeight);
-      const aspect = w / h;
-      if (framedAspect.current === 0) framedAspect.current = Math.min(aspect, 1.33);
-      camera.zoom = (h / height) * Math.min(1, aspect / framedAspect.current);
-      camera.setViewOffset(width, height, (width - w) / 2 - area.offsetLeft,
-        (height - h) / 2 - area.offsetTop, width, height);
-      invalidate();
-    };
-    project();
-    // Collapsing the mobile menu changes the frame without resizing the canvas.
-    const observer = new ResizeObserver(project);
-    observer.observe(area);
-    return () => observer.disconnect();
+    const w = Math.max(1, area.clientWidth);
+    const h = Math.max(1, area.clientHeight);
+    const aspect = w / h;
+    if (framedAspect.current === 0) framedAspect.current = Math.min(aspect, 1.33);
+    camera.zoom = (h / height) * Math.min(1, aspect / framedAspect.current);
+    camera.setViewOffset(width, height, (width - w) / 2 - area.offsetLeft,
+      (height - h) / 2 - area.offsetTop, width, height);
+    invalidate();
   }, [camera, frame, size.width, size.height, cameraReset, invalidate]);
 
   // Only an explicit reset or view change reapplies the preset to the live camera.
@@ -561,24 +565,15 @@ function CameraRig({ setup, cameraReset, onCameraChange, frame }: Pick<SceneProp
 }
 
 // Keep the cue outside the exported desk and follow the live, uncommitted drag.
-function ScreenCue({ index, screen, swivel, selected, numbered }: {
-  selected: boolean; numbered: boolean;
+function ScreenCue({ index, screen, swivel }: {
   index: number; screen: Setup['monitors']['screens'][number]; swivel: boolean;
 }) {
   const ref = useRef<Group>(null);
   const { scene, gl } = useThree();
-  const badge = useRef<HTMLSpanElement | null>(null);
+  const side = useRef<PopupSide | undefined>(undefined);
+  const lastAnchor = useRef<string>('');
+  const popup = useMemo(() => gl.domElement.closest<HTMLElement>('.popup-mode'), [gl]);
   const center = useMemo(() => new Vector3(), []);
-  useLayoutEffect(() => {
-    if (!numbered) return;
-    const label = document.createElement('span');
-    label.className = selected ? 'screen-badge selected' : 'screen-badge';
-    label.textContent = String(index + 1);
-    label.setAttribute('aria-hidden', 'true');
-    gl.domElement.parentElement?.appendChild(label);
-    badge.current = label;
-    return () => { label.remove(); badge.current = null; };
-  }, [gl, index, numbered, selected]);
   const { height } = screenSize(screen);
   const { depth } = screen;
   const [housing, setHousing] = useState<Mesh>();
@@ -609,18 +604,45 @@ function ScreenCue({ index, screen, swivel, selected, numbered }: {
       ref.current.position.copy(center);
       housing.getWorldQuaternion(ref.current.quaternion);
     }
-    // Anchor to the center of the visible panel, not the mounting plane behind it.
-    const label = badge.current;
-    if (!label) return;
-    center.set(0, 0, mm(screenFaceDepth(screen))).applyMatrix4(housing.matrixWorld);
+    // ScreenCue is keyed by screen. Only a settled pose can change its side.
+    if (!popup || popup.dataset.moving || popup.dataset.screenDrag) return;
+    if (!housing.geometry.boundingBox) housing.geometry.computeBoundingBox();
+    const bounds = housing.geometry.boundingBox;
+    if (!bounds) return;
     camera.updateMatrixWorld();
-    center.project(camera);
-    label.hidden = Math.abs(center.z) > 1;
-    const x = (1 + center.x) * size.width / 2;
-    const y = (1 - center.y) * size.height / 2;
-    label.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%, -50%)';
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          center.set(x, y, z).applyMatrix4(housing.matrixWorld).project(camera);
+          if (Math.abs(center.z) > 1) continue;
+          const px = (1 + center.x) * size.width / 2;
+          const py = (1 - center.y) * size.height / 2;
+          left = Math.min(left, px);
+          right = Math.max(right, px);
+          top = Math.min(top, py);
+          bottom = Math.max(bottom, py);
+        }
+      }
+    }
+    if (!Number.isFinite(top)) return;
+    const x = Math.round((left + right) / 2);
+    top = Math.floor(top);
+    bottom = Math.ceil(bottom);
+    const anchor = [x, top, bottom, size.width, size.height].join(',');
+    if (lastAnchor.current === anchor) return;
+    lastAnchor.current = anchor;
+    popup.style.setProperty('--screen-x', x + 'px');
+    popup.style.setProperty('--screen-top', top + 'px');
+    popup.style.setProperty('--screen-bottom', bottom + 'px');
+    // Slide beside View before flipping below the screen on narrow canvases.
+    const clearance = size.width < 920 ? 70 : 10;
+    side.current = popupSide(top - clearance, size.height - bottom - 10, side.current);
+    popup.toggleAttribute('data-below', side.current === 'below');
+    popup.toggleAttribute('data-near-view', side.current === 'above' && top < 148 && size.width >= 920);
+    popup.style.setProperty('--popup-clearance', clearance + 'px');
   });
-  if (!housing || !selected) return null;
+  if (!housing) return null;
   return <group ref={ref}>
     <lineSegments raycast={() => {}}>
       <edgesGeometry args={[housing.geometry, 30]} />
@@ -633,7 +655,7 @@ function ScreenCue({ index, screen, swivel, selected, numbered }: {
   </group>;
 }
 
-function Selection({ showNumbers, monitorDragMode, onPick, selection, selectedScreen, setup, isolate, hideDisplays }: SceneProps) {
+function Selection({ monitorDragMode, onPick, selection, selectedScreen, setup, isolate, hideDisplays }: SceneProps) {
   const { gl, scene, camera } = useThree();
   const callback = useRef(onPick);
   callback.current = onPick;
@@ -667,11 +689,7 @@ function Selection({ showNumbers, monitorDragMode, onPick, selection, selectedSc
   },[selection,selectedScreen,scene,setup,hideDisplays,isolate]);
   const screen = setup.monitors.screens[selectedScreen];
   if (selection !== 'monitors' || !screen || screen.laptop || hideDisplays || isolate) return null;
-  const indices = showNumbers ? monitorIndices(setup.monitors) : [selectedScreen];
-  return <>{indices.map(index =>
-    <ScreenCue key={index} index={index} screen={setup.monitors.screens[index]}
-      selected={index === selectedScreen} numbered={indices.length > 1} swivel={monitorDragMode === 'aim'} />
-  )}</>;
+  return <ScreenCue key={selectedScreen} index={selectedScreen} screen={screen} swivel={monitorDragMode === 'aim'} />;
 }
 
 // White paint needs less fill to preserve shadow detail under the riser
