@@ -1,3 +1,4 @@
+import { MonitorToolbar } from './panels/MonitorToolbar';
 import { fitMonitorResize } from './monitorResize';
 import { addSpace, freeDeskArea, tabletop } from './tabletop';
 import { ProductCard } from './panels/ProductCard';
@@ -22,7 +23,7 @@ import SetupLibrary from './sharing/SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeMountSurface, makeLaptopLayout, makeLayout, screenRig, supportsRiserMount,
-  presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
+  monitorIndices, presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
 import { toggleBoomTuck, checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, spaceSeparateArms, spaceSharedArm, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
@@ -77,6 +78,9 @@ export default function App() {
   const [monitorDragMode, setMonitorDragMode] = useState<MonitorDragMode>('position');
   const [showJaws, setShowJaws] = useState(false);
   const [browsingLayouts, setBrowsingLayouts] = useState(false);
+  const [snapScreens, setSnapScreens] = useState(true);
+  const [toolPreview, setToolPreview] = useState<MonitorLayout>();
+  const [alignOpen, setAlignOpen] = useState(false);
   const [selectedScreen, setSelectedScreen] = useState(0);
   const [snapStatus, setSnapStatus] = useNotice(2000);
 
@@ -144,7 +148,7 @@ export default function App() {
   const lightCompatible = monitors.screens.some(acceptsErgoArch);
   const cameraSpec = lightCompatible && active.ergoArch && active.webcam && webcams[active.webcam];
   const hasMonitor = monitors.screens.some((screen) => !screen.laptop);
-  const screenIndices = monitors.screens.flatMap((screen, index) => screen.laptop ? [] : [index]);
+  const screenIndices = monitorIndices(monitors);
   const rgbStrip = magrgbGeometry(deskId);
   const hasLaptop = monitors.screens.some((screen) => screen.laptop);
   const laptopOnly = monitors.preset === 'single' && hasLaptop;
@@ -525,9 +529,11 @@ export default function App() {
     if (index >= 0) setSelectedScreen(index);
     if (snap) setSnapStatus(snap.label);
   }, [change]);
+  const showToolbar = panel === 'monitors' && !browsingLayouts && !isolate && !hideDisplays &&
+    monitorDragMode !== 'fine' && screenIndices.includes(selectedScreen);
   const sceneSetup: Setup = isolate
     ? { ...active, view: 'tray', camera: undefined }
-    : active;
+    : showToolbar && toolPreview ? { ...active, monitors: toolPreview } : active;
   const visibleView = sceneSetup.view;
   const traySource = active.deskId === 'magnus-pro-compact' || active.deskId === 'magnus-pro-xxl'
     ? evidence.launch : evidence.tray;
@@ -1040,20 +1046,27 @@ export default function App() {
             <div className="scene">
               <ViewportBoundary>
                 <Suspense fallback={<div className="scene-message">Loading 3D preview…</div>}>
-                  <DeskScene modelRef={modelRef} selection={picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
+                  <DeskScene modelRef={modelRef} showNumbers={showToolbar && alignOpen} selection={showToolbar ? 'monitors' : picked} selectedScreen={selectedScreen} onPick={(target,index)=>{
                       if (sidebarCollapsed || target !== panel) open(target);
                       setPicked(target);
                       if (target === 'monitors') {
                         setBrowsingLayouts(false);
                         if (index !== undefined) setSelectedScreen(index);
                       }
-                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} monitorDragMode={monitorDragMode}
+                    }} setup={sceneSetup} isolate={isolate} hideDisplays={hideDisplays} snapScreens={snapScreens}
+                    monitorDragMode={showToolbar || monitorDragMode === 'fine' ? monitorDragMode : 'position'}
                     showJaws={visibleView === 'mount' && showJaws}
                     cameraReset={cameraReset} onCameraChange={saveCamera} onAdjustment={saveAdjustment}
                     renderedLidAngle={renderedLidAngle} setupLoad={setupLoad}
                     onContact={reportContact} onLidMoving={reportLidMoving} />
                 </Suspense>
               </ViewportBoundary>
+              {showToolbar && <MonitorToolbar onAlignChange={setAlignOpen} key={monitors.preset + selectedScreen}
+                setup={active} screens={screenIndices} index={selectedScreen}
+                mode={monitorDragMode} setMode={setMonitorDragMode}
+                snap={snapScreens} toggleSnap={() => { setSnapScreens(!snapScreens); setSnapStatus(''); }}
+                ready={lidAtRest} report={reportContact} message={setMovementStatus} notify={setSnapStatus}
+                preview={setToolPreview} commit={monitors => change({ monitors })} />}
               {(visibleView === 'tray' || visibleView === 'mount' || hideDisplays) && <div className="scene-tools">
                 {visibleView === 'tray' && <button type="button" className="button" aria-pressed={isolate}
                   onClick={showIsolation}>{isolate ? 'Show full desk' : 'Isolate tray'}</button>}
@@ -1074,7 +1087,7 @@ export default function App() {
                 <p className="hint wide">Drag items on the desk to move them</p>
               </dl>}
               <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
-                snapStatus && screenIndices.length > 1 && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
+                snapStatus && (showToolbar || screenIndices.length > 1) && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
           </section>
       </main>
     </>
