@@ -1,5 +1,5 @@
 import { cableThemes } from './cableThemes';
-import { ergoArchScreenIndex, ergoMount } from './ergoArch';
+import { ergoArchScreenIndices, ergoMount } from './ergoArch';
 import { Vector3 } from 'three';
 import { linkDimensions } from './contact';
 import { screenRig } from './monitors';
@@ -45,14 +45,16 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
     return monitors.screens.map((screen, index) =>
       monitorCableRoute(monitors, index, deskId, riser, strip, !screen.laptop && remaining-- > 0));
   }, [deskId, monitors, riser, anchorCount, strip]);
-  const lightIndex = setup.ergoArch
-    ? ergoArchScreenIndex(monitors.screens, monitors.screens.map((_, index) => screenRig(monitors, index, deskId, riser)))
-    : -1;
-  const lightRoute = lightIndex >= 0 ? monitorCableRoute(monitors, lightIndex, deskId, riser, strip) : undefined;
-  const lightRig = lightRoute ? screenRig(monitors, lightIndex, deskId, riser) : undefined;
+  const rigs = monitors.screens.map((_, index) => screenRig(monitors, index, deskId, riser));
+  const lightIndices = setup.ergoArch ? ergoArchScreenIndices(monitors.screens, rigs, setup.ergoArchScreens) : [];
   const lightOffset = cableKit && monitors.mountSurface === 'riser' ? 18 : 5;
-  const lightPath: Vector3[] = [];
-  if (lightRoute && lightRig) {
+  // One USB-C lead per light. Leads after the first are offset so they don't overlap in the tray.
+  const lights = lightIndices.map((lightIndex, n) => {
+    const lightRoute = monitorCableRoute(monitors, lightIndex, deskId, riser, strip);
+    if (!lightRoute) return;
+    const lightRig = rigs[lightIndex];
+    const lightPath: Vector3[] = [];
+    const lead = lightOffset + n * 6;
     if (!trayOnly) {
       // The USB-C socket is on the stationary connector. Leave a loop
       // behind the pivot before entering the upper arm's magnetic guide.
@@ -74,13 +76,14 @@ export default function MonitorCableScene({ setup, trayOnly, hideDisplays }: {
         around(45, 5, underside + 5),
         ...lightRoute.points.slice(4, -lightRoute.trayPoints.length)
           .map((point, i) => point.clone().add(i === 0 ? side.clone().multiplyScalar(5)
-            : new Vector3(i >= 4 ? lightOffset : 5, 0, 0))));
+            : new Vector3(i >= 4 ? lead : 5, 0, 0))));
     }
-    lightPath.push(...trayLead(deskId, lightRoute.trayPoints[0].clone().add(new Vector3(lightOffset, 0, 0)), strip.usbC, 6));
-  }
+    lightPath.push(...trayLead(deskId, lightRoute.trayPoints[0].clone().add(new Vector3(lead, 0, 0)), strip.usbC, 6));
+    return { key: lightIndex, path: lightPath };
+  }).filter((light) => light !== undefined);
   return <group name="monitor-cable-routing">
-    {lightRoute && <CablePlug socket={strip.usbC} usb />}
-    {lightRoute && <CableTube path={lightPath} radius={1.45} color="#252729" />}
+    {lights.length > 0 && <CablePlug socket={strip.usbC} usb />}
+    {lights.map(light => <CableTube key={light.key} path={light.path} radius={1.45} color="#252729" />)}
     {routes.map((route, index) => route && <Cable key={index} route={route} accent={accents[index % accents.length]} kitFinish={kitFinish} trayOnly={trayOnly || hideDisplays} />)}
   </group>;
 }

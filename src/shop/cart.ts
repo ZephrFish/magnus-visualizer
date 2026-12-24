@@ -2,6 +2,7 @@ import { themeFor } from '../cableThemes';
 import { cableBundles, defaultCableBundle } from '../cableKit';
 import { finishes, getDesk, type DeskId, type Finish } from '../catalog';
 import { magpadDesign, magpadDesigns, type MagpadDesign } from '../magpad';
+import { ergoArchScreenIndices } from '../ergoArch';
 import { clampKey, screenRig, unsupportedOnRiser } from '../monitors';
 import type { Setup } from '../setup';
 import { includesPowerStrip, powerStripSpec } from '../powerStrip';
@@ -85,7 +86,10 @@ export function secretlabCart(s: Setup) {
   if (s.casters) add('43687573913688', 'Lockable casters');
   if (s.ethernet) add('42256604463192', 'Ethernet cable extender');
   if (s.hanger) add('43842708897880', 'Headphone hanger');
-  if (s.ergoArch) add('43257790791768', 'ErgoArch light bar');
+  if (s.ergoArch) {
+    const rigs = s.monitors.screens.map((_, i) => screenRig(s.monitors, i, s.deskId, s.riser));
+    ergoArchScreenIndices(s.monitors.screens, rigs, s.ergoArchScreens).forEach(() => add('43257790791768', 'ErgoArch light bar'));
+  }
   if (s.boomArm) add('68076264718424', 'MAGNUS boom arm');
   if (s.speakerStands) add('68076264554584', 'Speaker stand mount');
   if (s.magrgb && (size === '15' || size === '17'))

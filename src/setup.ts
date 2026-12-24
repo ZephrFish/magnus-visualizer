@@ -53,6 +53,8 @@ export interface Setup {
   webcam?: WebcamId;
   ergoArch?: true;
   ergoArchHeight?: number;
+  // The screens with an ErgoArch. Unset, or none that can take a light, means the highest landscape screen.
+  ergoArchScreens?: number[];
   magrgb?: MagrgbColor;
   cableKit?: Finish | 'auto';
   cableBundle?: CableBundle;
@@ -61,6 +63,9 @@ export interface Setup {
   laptop?: TableDevice<'laptop'>;
   audioInterface?: TableDevice<'audioInterface'>;
   charger?: TableDevice<'charger'>;
+  // A tower standing on the desktop, separate from the under-desk Premium PC Mount.
+  pc?: TableDevice<'pc'>;
+  mac?: TableDevice<'mac'>;
   // Placeholder items and clear work zones on the fixed desktop.
   spaces?: DeskSpace[];
   keyboard?: KeyboardId;
@@ -237,6 +242,8 @@ export function parseSetup(value: unknown): Setup {
   const hub = value.version >= 23 ? parseDevice('hub', value.hub) : undefined;
   const audioInterface = value.version >= 22 ? parseDevice('audioInterface', value.audioInterface) : undefined;
   const charger = value.version >= 26 ? parseDevice('charger', value.charger) : undefined;
+  const pc = value.version >= 26 ? parseDevice('pc', value.pc) : undefined;
+  const mac = value.version >= 26 ? parseDevice('mac', value.mac) : undefined;
   const spaces = value.version >= 26 ? parseSpaces(value.spaces) : undefined;
   const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
   const keyboard = keyboardIds.find((id) => id === keyboardValue);
@@ -270,6 +277,12 @@ export function parseSetup(value: unknown): Setup {
     typeof number === 'number' && Number.isFinite(number) && number >= min && number <= max;
   const webcam = value.version >= 21 ? value.webcam : undefined;
   if (webcam !== undefined && !isWebcam(webcam)) throw new Error('Unknown webcam model.');
+  const ergoArchScreens = value.version >= 26 ? value.ergoArchScreens : undefined;
+  if (ergoArchScreens !== undefined && !(Array.isArray(ergoArchScreens) && ergoArchScreens.length > 0 && ergoArchScreens.length <= 8 &&
+      new Set(ergoArchScreens).size === ergoArchScreens.length &&
+      ergoArchScreens.every((i) => Number.isInteger(i) && i >= 0 && i < 8))) {
+    throw new Error('This setup contains invalid ErgoArch screens.');
+  }
   const ergoArchHeight = value.version >= 20 ? value.ergoArchHeight : undefined;
   if (ergoArchHeight !== undefined && !within(ergoArchHeight, -ergoArchSpec.heightTravel, ergoArchSpec.heightTravel)) {
     throw new Error('This setup has an invalid monitor light height.');
@@ -309,6 +322,7 @@ export function parseSetup(value: unknown): Setup {
     ...(ergoArch && webcam && { webcam }),
     ...(ergoArch && { ergoArch }),
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
+    ...(ergoArch && ergoArchScreens !== undefined && { ergoArchScreens: ergoArchScreens as number[] }),
     ...(magrgb && { magrgb: magrgb as MagrgbColor }),
     ...(cableKit && { cableKit }),
     ...(cableTheme !== undefined && { cableTheme: cableTheme as CableThemeId }),
@@ -317,6 +331,8 @@ export function parseSetup(value: unknown): Setup {
     ...((keyboard || mouse !== undefined) && { keyboard: keyboard ?? 'q1', mouse: mouseId && mouseId !== 'superlight' ? mouseId : true as const }),
     ...(hub && { hub }),
     ...(charger && { charger }),
+    ...(pc && { pc }),
+    ...(mac && { mac }),
     ...(spaces && spaces.length > 0 ? { spaces } : {}),
     ...(laptop && { laptop }),
     ...(audioInterface && { audioInterface }),

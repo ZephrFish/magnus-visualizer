@@ -3,7 +3,7 @@ import { keyboardIds, keyboards, mice, mouseIds, mouseOf } from '../desktopDevic
 import { maxSpaces, spaceKinds, spaceLimits, spacePresets, type DeskSpace } from '../deskSpaces';
 import { useNotice } from '../useNotice';
 import type { Setup } from '../setup';
-import { addSpace, freeDeskArea, parseDevice, resizeSpace, tabletop } from '../tabletop';
+import { addSpace, devicePositions, freeDeskArea, parseDevice, resizeSpace, tabletop } from '../tabletop';
 import { verticalStand } from '../tabletopLaptop';
 
 export const peripheralLabels = {
@@ -12,6 +12,8 @@ export const peripheralLabels = {
   hub: 'Thunderbolt hub or dock',
   audioInterface: 'Audio interface',
   charger: 'Phone & watch charger',
+  deskPc: 'PC on the desk',
+  mac: 'Mac mini or Mac Studio',
   spaces: 'Desk space',
 } as const;
 
@@ -30,14 +32,17 @@ export function peripheralPatch(id: Peripheral, enabled: boolean): Partial<Setup
   if (id === 'laptop') return { laptop: enabled ? { model: 'macbook14' } : undefined };
   if (id === 'hub') return { hub: enabled ? { model: 'element' } : undefined };
   if (id === 'charger') return { charger: enabled ? { model: 'anker737' } : undefined };
+  if (id === 'mac') return { mac: enabled ? { model: 'mini' } : undefined };
+  if (id === 'deskPc') return { pc: enabled ? { model: 'north' } : undefined };
   if (id === 'spaces') return { spaces: undefined };
   return { audioInterface: enabled ? { model: 'scarlett' } : undefined };
 }
 
-export function PeripheralDetails({ id, setup, change }: {
+export function PeripheralDetails({ id, setup, change, placePc }: {
   id: Peripheral;
   setup: Setup;
   change: (patch: Partial<Setup>) => void;
+  placePc?: (where: 'desk' | 'under') => void;
 }) {
   if (id === 'spaces') return <DeskSpaces setup={setup} change={change} />;
   const label = peripheralLabels[id];
@@ -50,6 +55,16 @@ export function PeripheralDetails({ id, setup, change }: {
         if (keyboard) change({ keyboard, mouse: setup.mouse ?? true });
       },
       hint: 'The keyboard and mouse move together.',
+    },
+    mac: {
+      model: setup.mac?.model, options: tabletop.mac,
+      choose: model => change({ mac: parseDevice('mac', { ...setup.mac, model }) }),
+      hint: dragHint ?? 'Drag it anywhere on the desk.',
+    },
+    deskPc: {
+      model: setup.pc?.model, options: tabletop.pc,
+      choose: model => change({ pc: parseDevice('pc', { ...setup.pc, model }) }),
+      hint: 'Drag it anywhere on the desk or onto the riser. To hang it under the desk instead, use the PC mount in Accessories.',
     },
     charger: {
       model: setup.charger?.model, options: tabletop.charger,
@@ -92,8 +107,11 @@ export function PeripheralDetails({ id, setup, change }: {
         </select>
       </label>}
       {id === 'keyboardMouse' && <p className="secondary">{mice[mouseOf(setup.mouse)].name} · {mice[mouseOf(setup.mouse)].width} × {mice[mouseOf(setup.mouse)].depth} × {mice[mouseOf(setup.mouse)].height} mm. <a href={mice[mouseOf(setup.mouse)].source} target="_blank" rel="noreferrer">Logitech specifications</a></p>}
+      {id === 'mac' && setup.mac && <p className="secondary">{tabletop.mac[setup.mac.model].width} × {tabletop.mac[setup.mac.model].depth} × {tabletop.mac[setup.mac.model].height} mm. <a href={tabletop.mac[setup.mac.model].source} target="_blank" rel="noreferrer">Apple specifications</a></p>}
       {id === 'charger' && setup.charger && <p className="secondary">{tabletop.charger.anker737.width} × {tabletop.charger.anker737.depth} × {tabletop.charger.anker737.height} mm. <a href={tabletop.charger.anker737.source} target="_blank" rel="noreferrer">Anker manual</a></p>}
       {id === 'laptop' && setup.laptop && <LaptopStandSpecs laptop={setup.laptop} />}
+      {id === 'deskPc' && setup.pc && placePc && <button type="button" className="button" onClick={() => placePc('under')}>Hang it under the desk on the PC mount</button>}
+      {id === 'deskPc' && setup.pc && !devicePositions(setup).pc && <p className="monitor-warnings" role="alert">There's no clear spot on this desk for that case with the current monitors. Try a smaller case, fewer screens, a wider desk or the under-desk PC mount.</p>}
       {hint && <p className="secondary">{hint}</p>}
     </div>}
   </div>;
