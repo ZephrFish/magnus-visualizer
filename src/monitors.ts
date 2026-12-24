@@ -103,6 +103,12 @@ export const presets = {
   widePortraits: '43" + two portrait',
   widePortraitsStand: '43" + portraits + laptop',
   wideLandscapes: '43" + two 27"',
+  ultrawide40: '40" ultrawide',
+  ultrawide45: '45" ultrawide',
+  superwide57: '57" super-ultrawide',
+  dualUltrawide: 'Two ultrawides',
+  tripleUltrawide: 'Three ultrawides, wrapped',
+  ultrawidePortraits: 'Ultrawide + two portrait',
 } as const;
 export type Preset = keyof typeof presets;
 export const presetIds = Object.keys(presets) as Preset[];
@@ -131,6 +137,8 @@ interface Slot {
   target: Vec;
   roll?: number;
   radius?: number;
+  // Screen swivel in degrees, so side screens can turn in toward the user.
+  yaw?: number;
   // Stays on the fixed desktop when the layout's other arms move onto the riser.
   desk?: true;
   laptop?: true;
@@ -171,6 +179,22 @@ const layouts: Record<Preset, Slot[]> = {
   wideLandscapes: [
     slot('heavy', 0, 0, 117, 43, [0, 370, 220]),
     ...[-1, 1].map((side) => ({ ...slot('single', side * 544, 0, 112, 27, [side * 811, 370, 230]), desk: true as const })),
+  ],
+  // Curves are typical for these sizes (LG 40WP95C 2500R, LG 45GR95QE 800R, Samsung G95NC 1000R) and can be edited.
+  ultrawide40: [slot('heavy', -120, 0, 117, 40, [0, 360, 220], '21:9', 0, 2500)],
+  ultrawide45: [slot('heavy', -120, 0, 117, 45, [0, 370, 230], '21:9', 0, 800)],
+  superwide57: [slot('heavy', -120, 0, 117, 57, [0, 375, 230], '32:9', 0, 1000)],
+  // 34" 21:9 housings are 809 mm wide, so two meet 20 mm apart at x = ±415, each on its own Single arm.
+  dualUltrawide: [-1, 1].map((side) => ({ ...slot('single', side * 180, 0, 112, 34, [side * 425, 340, 225], '21:9', 0, 1800), yaw: -side * 8 })),
+  // A Heavy Duty centre with Single arm wings turned 25° in. The wings overhang every desk; estimated fit.
+  tripleUltrawide: [
+    slot('heavy', 0, 0, 117, 34, [0, 340, 200], '21:9', 0, 1800),
+    ...[-1, 1].map((side) => ({ ...slot('single', side * 544, 0, 112, 34, [side * 770, 330, 300], '21:9', 0, 1800), yaw: -side * 25, desk: true as const })),
+  ],
+  // 34" centre (809 mm) with portrait 27" housings (352 mm) 20 mm either side.
+  ultrawidePortraits: [
+    slot('heavy', 0, 0, 117, 34, [0, 340, 220], '21:9', 0, 1800),
+    ...[-1, 1].map((side) => ({ ...slot('single', side * 544, 0, 112, 27, [side * 605, 345, 230], '16:9', 90), desk: true as const })),
   ],
   // Heavy Duty + Single arm (right portrait) + Vertical Stand on the left: its outer arm holds the laptop,
   // its inner arm the left portrait.
@@ -249,7 +273,7 @@ function solvePresetPose(screen: Slot, mount: MountKind): Pose {
       degrees(pitch) < poses.lift.min || degrees(pitch) > poses.lift.max) {
     throw new Error('Preset screen target is outside the preview arm range.');
   }
-  return { baseYaw: degrees(swivel), elbowYaw: degrees(turn), lift: degrees(pitch), yaw: 0, tilt: 0, roll: screen.roll ?? 0 };
+  return { baseYaw: degrees(swivel), elbowYaw: degrees(turn), lift: degrees(pitch), yaw: screen.yaw ?? 0, tilt: 0, roll: screen.roll ?? 0 };
 }
 
 function slotPoint(slot: Slot | undefined): StandPoint | undefined {
@@ -431,6 +455,39 @@ export function changeMonitorSize(layout: MonitorLayout, index: number, diagonal
   // Clear legacy housing overrides so the new diagonal determines the dimensions.
   const next = { ...screen, diagonal, ratio: sizeRatios[diagonal], width: null, height: null };
   return { ...layout, screens: layout.screens.map((s, i) => i === index ? next : s) };
+}
+
+// Editable screen properties and their limits, matching what saved setups accept.
+export const screenLimits = {
+  diagonal: [10, 80], depth: [12, 200], bezel: [0, 45], mass: [0.1, 50], offsetX: [-300, 300], offsetY: [-300, 300],
+} as const;
+export const curves = { 0: 'Flat', 1000: '1000R', 1500: '1500R', 1800: '1800R', 2300: '2300R', 3800: '3800R' } as const;
+
+type ScreenPatch = Partial<Pick<Monitor, 'diagonal' | 'ratio' | 'depth' | 'bezel' | 'radius' | 'mass' | 'vesa' | 'offsetX' | 'offsetY'>>;
+
+// Returns a layout with one screen's properties changed, or undefined when a value is outside its limits
+// or the arm can't carry the result. Collisions are checked by the caller.
+export function editScreen(layout: MonitorLayout, index: number, patch: ScreenPatch, deskId: DeskId) {
+  const screen = layout.screens[index];
+  if (!screen || screen.laptop) return;
+  for (const [key, range] of Object.entries(screenLimits) as [keyof typeof screenLimits, readonly [number, number]][]) {
+    const value = patch[key];
+    if (value !== undefined && value !== null && !(Number.isFinite(value) && value >= range[0] && value <= range[1])) return;
+  }
+  if (patch.diagonal !== undefined && !fitsSize(patch.diagonal, screenRig(layout, index, deskId).mount)) return;
+  const sized = patch.diagonal !== undefined || patch.ratio !== undefined;
+  const next = { ...screen, ...patch, ...(sized && { width: null, height: null }) };
+  return { ...layout, screens: layout.screens.map((s, i) => i === index ? next : s) };
+}
+
+// Sets one arm joint or screen angle, clamped to its range and, for tilt, to the arm's published tilt range.
+export function editPose(layout: MonitorLayout, index: number, key: keyof Pose, value: number, deskId: DeskId) {
+  const screen = layout.screens[index];
+  if (!screen || !Number.isFinite(value)) return;
+  const tilt = tiltRange(screenRig(layout, index, deskId).mount, !!screen.laptop);
+  const [min, max] = key === 'tilt' ? [tilt.min, tilt.max] : [poses[key].min, poses[key].max];
+  const pose = { ...screen.pose, [key]: Math.round(Math.max(min, Math.min(max, value))) };
+  return { ...layout, screens: layout.screens.map((s, i) => i === index ? { ...s, pose } : s) };
 }
 
 export function fitWarnings(screen: Monitor, kind: MountKind) {
