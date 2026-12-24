@@ -227,9 +227,13 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .viewer-status{bottom:78px;pointer-events:none;width:max-content}
 .movement-status{color:#ffdaa0}
 .snap-status{color:#8aeadf}
-@media(max-width:760px), (max-width:1024px) and (orientation:portrait){
- :root{--bar:54px;--edge:10px;--rail:72px;--frame-left:calc(var(--edge) + var(--rail));--sheet:39dvh}
+@media(max-width:760px), (max-width:1024px) and (orientation:portrait), (max-width:1024px) and (max-height:525px){
+ :root{--control-height:44px;--bar:54px;--edge:10px;--rail:72px;--frame-left:calc(var(--edge) + var(--rail));--sheet:39dvh}
  .bar{padding:0 9px;gap:1px}
+ .bar button{height:44px}
+ .panel-title button{min-width:44px;height:44px}
+ .controls input:not([type=checkbox]),.controls select{font-size:16px}
+ .size-grid button,.monitor-tabs button,.monitor-tools button{min-height:44px}
  .bar h1{font-size:16px;padding:0;border:0;margin:0}
  .bar button{padding:0 6px;font-size:12px;gap:2px}
  .bar .save,.bar .primary{padding:0 8px;margin-left:3px}
@@ -240,13 +244,15 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  .dock [aria-expanded=true]::after{left:-3px}
  .dock svg{width:20px;height:20px}
  .controls{top:auto;bottom:var(--edge);left:var(--edge);width:auto;right:var(--edge);max-height:var(--sheet)}
- .panel-title{padding:4px 8px 4px 14px}
+ .panel-title{padding:2px 5px 2px 14px;flex:none}
+ main:has(.controls[hidden]),main:has(.incoming){--sheet:0px}
+ main:has(.incoming){--frame-left:0px}
  .panel-title h2{font-size:16px}
  .products img,.product-illustration{height:60px}
  .products button:not(.quick-remove){padding:8px}
- .views{height:34px;font-size:12px}
+ .views{height:42px;font-size:12px;padding:0 10px;gap:6px}
  .sidebar-toggle{display:flex;right:auto;left:calc(var(--frame-left) + var(--edge));padding:0 11px;gap:6px;min-height:40px}
- .sidebar-collapsed{--frame-left:0px;--sheet:0px}
+ main.sidebar-collapsed{--frame-left:0px;--sheet:0px}
  .sidebar-collapsed .dock,.sidebar-collapsed .controls{display:none}
  /* Reserve the sheet in the camera projection, never in the touch surface. */
  .scene{inset:0}
@@ -255,7 +261,12 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
  .viewer-status{bottom:calc(var(--sheet) + 72px)}
  .scene-tools{bottom:calc(var(--sheet) + var(--edge) + 4px)}
 }
-@media(max-width:380px){.bar h1 span{display:none}}
+@media(min-width:600px) and (max-width:1024px) and (max-height:525px) and (orientation:landscape){
+ main{--sheet:0px}
+ main:has(.controls:not([hidden])):not(.sidebar-collapsed){--frame-left:calc(var(--panel-left) + var(--width))}
+ .controls{top:var(--edge);bottom:auto;left:var(--panel-left);width:var(--width);max-height:calc(100% - 2 * var(--edge))}
+ .dock{max-height:calc(100% - 2 * var(--edge))}
+}
 
 /* Monitor layout picker and focused display editor */
 .layout-grid, .size-grid {display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -273,7 +284,7 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .size-grid button {padding:6px;background:#191b20}
 .monitor-tools {margin-top:2px}
 .monitor-tools button {font-size:12px;padding:6px}
-@media(max-width:760px), (max-width:1024px) and (orientation:portrait){.layout-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.layout-grid button{font-size:11px}.layout-grid svg{width:64px}.layout-grid .badge{width:15px}}
+@media(max-width:760px), (max-width:1024px) and (orientation:portrait), (max-width:1024px) and (max-height:525px){.layout-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.layout-grid button{font-size:11px}.layout-grid svg{width:64px}.layout-grid .badge{width:15px}}
 
 .shop-review {display:grid;gap:14px}
 .shop-review ul {list-style:none;margin:0;padding:0}
