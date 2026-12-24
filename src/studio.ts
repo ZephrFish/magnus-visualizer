@@ -14,6 +14,11 @@ export type AccessoryId = keyof typeof categories;
 export type Target = Section | AccessoryId;
 export type Panel = Target | 'shop' | 'library' | 'info' | 'view' | 'share';
 
+// Dismissing a panel preserves the rail's visibility, including monitor focus mode.
+export function sidebarAfterPanelChange(next: Panel | undefined, menuHidden: boolean) {
+  return next === undefined && menuHidden;
+}
+
 export function togglePanel(current: Panel | undefined, requested: Panel, collapsed: boolean) {
   return !collapsed && current === requested ? undefined : requested;
 }

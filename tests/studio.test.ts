@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { togglePanel } from '../src/studio';
+import { sidebarAfterPanelChange, togglePanel } from '../src/studio';
 import { makeLayout } from '../src/monitors';
 import type { Point } from '../src/setup';
 import { shareHash, sharedSetup } from '../src/sharing/links';
@@ -59,4 +59,11 @@ test('a panel shortcut only closes a panel that is already visible', () => {
   expect(togglePanel('view', 'view', false)).toBeUndefined();
   expect(togglePanel('desk', 'library', true)).toBe('library');
   expect(togglePanel(undefined, 'shop', true)).toBe('shop');
+});
+
+test('dismissing monitor controls preserves the mobile menu choice', () => {
+  expect(sidebarAfterPanelChange(undefined, true)).toBe(true);
+  expect(sidebarAfterPanelChange(undefined, false)).toBe(false);
+  expect(sidebarAfterPanelChange('monitors', true)).toBe(false);
+  expect(sidebarAfterPanelChange('desk', true)).toBe(false);
 });
