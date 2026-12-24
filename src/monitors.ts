@@ -371,8 +371,10 @@ export function clampKey(layout: MonitorLayout, index: number) {
   return slots.findIndex((item) => item.mount === slot.mount && item.clamp === slot.clamp);
 }
 
-// Secretlab's riser manual lists only the Single and Dual arms. Layouts that keep other arms on the
-// desk may also put a Heavy Duty arm on the riser; the editor and cart flag it as unsupported.
+// Secretlab's riser product page (https://secretlab.co/products/magnus-desk-riser) lists the Heavy Duty
+// arm, but the riser manual names only the Single and Dual arms. A Secretlab moderator on r/secretlab
+// (https://www.reddit.com/r/secretlab/comments/1d81arp/heavy_duty_arm_desk_riser/) prefers the desk but allows the riser within its 70 kg limit. Layouts that keep other arms on the
+// desk may put a Heavy Duty arm on the riser; the editor and cart ask the user to confirm it.
 export function supportsRiserMount(layout: MonitorLayout) {
   const all = slotsFor(layout);
   const shelf = all.filter((slot) => !slot.desk);

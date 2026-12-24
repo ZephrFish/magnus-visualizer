@@ -59,7 +59,7 @@ describe.each(['widePortraits', 'widePortraitsStand', 'wideLandscapes'] as const
 
   it('flags the Heavy Duty arm in the cart', () => {
     const { items } = secretlabCart({ ...defaultSetup, deskId: 'magnus-pro-xl', monitors: layout, riser });
-    expect(items).toContainEqual({ name: 'Heavy Duty monitor arm · not listed for the Desk Riser', quantity: 1 });
+    expect(items).toContainEqual({ name: 'Heavy Duty monitor arm · confirm Desk Riser fit with Secretlab', quantity: 1 });
   });
 });
 

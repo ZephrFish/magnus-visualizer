@@ -1077,7 +1077,7 @@ export default function App() {
             </div>
               {!isolate && <div className="layout-chips">
                 {layoutName && <span>{layoutName}</span>}
-                {unlistedArms > 0 && <span className="warn">{unlistedArms === 1 ? '1 arm' : unlistedArms + ' arms'} not listed for the riser</span>}
+                {unlistedArms > 0 && <span className="warn">{unlistedArms === 1 ? '1 arm' : unlistedArms + ' arms'} to confirm for the riser</span>}
               </div>}
               {!isolate && <dl className="desk-status" aria-label="Desk status">
                 <div><dt>Free desktop</dt><dd>{Math.round(freeDesk.share * 100)}%</dd></div>

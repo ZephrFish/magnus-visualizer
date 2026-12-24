@@ -71,7 +71,7 @@ export function secretlabCart(s: Setup) {
         colored('Dual monitor arm', finish, '40024691179608', '42058005839960');
         break;
       case 'heavy':
-        add('40638485168216', 'Heavy Duty monitor arm' + (unsupportedOnRiser(s.monitors, i) ? ' · not listed for the Desk Riser' : ''));
+        add('40638485168216', 'Heavy Duty monitor arm' + (unsupportedOnRiser(s.monitors, i) ? ' · confirm Desk Riser fit with Secretlab' : ''));
         break;
       case 'vertical':
         manual.push({
