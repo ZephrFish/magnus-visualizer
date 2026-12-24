@@ -263,8 +263,6 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 }
 @media(min-width:600px) and (max-width:1024px) and (max-height:525px) and (orientation:landscape){
  main{--sheet:0px}
- main:has(.controls:not([hidden])):not(.sidebar-collapsed){--frame-left:calc(var(--panel-left) + var(--width))}
- .controls{top:var(--edge);bottom:auto;left:var(--panel-left);width:var(--width);max-height:calc(100% - 2 * var(--edge))}
  .dock{max-height:calc(100% - 2 * var(--edge))}
 }
 
@@ -335,6 +333,7 @@ h1,h2,.panel-title h2,.bar h1{font-family:"Space Grotesk",Inter,ui-sans-serif,sy
 .panel-body{padding:2px 20px 20px}
 .camera-frame{inset:0 var(--frame-right) 64px var(--frame-left)}
 .views{right:calc(var(--frame-right) + var(--edge));border-radius:8px;height:40px}
+.monitor-toolbar{right:calc(var(--frame-right) + var(--edge))}
 .incoming,.scene-tools,.viewer-status{left:calc((100% + var(--frame-left) - var(--frame-right)) / 2);max-width:calc(100% - var(--frame-left) - var(--frame-right) - 24px)}
 .scene-tools{bottom:calc(var(--edge) + 76px)}
 .viewer-status{bottom:calc(var(--edge) + 136px)}
@@ -366,4 +365,6 @@ h1,h2,.panel-title h2,.bar h1{font-family:"Space Grotesk",Inter,ui-sans-serif,sy
  .scene-tools{bottom:calc(var(--sheet) + var(--edge) + 60px)}
  .viewer-status{bottom:calc(var(--sheet) + 110px)}
  .sidebar-collapsed .desk-status{bottom:var(--edge)}
+ main:has(.monitor-toolbar) .desk-status{display:none}
 }
+@media(max-width:1024px) and (max-height:525px){.layout-chips,.desk-status .wide,main:has(.monitor-toolbar) .desk-status{display:none}.sidebar-toggle{right:auto}}
