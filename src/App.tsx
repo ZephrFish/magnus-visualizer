@@ -1090,8 +1090,7 @@ export default function App() {
                 {unlistedArms > 0 && <span className="warn">{unlistedArms === 1 ? '1 arm' : unlistedArms + ' arms'} to confirm for the riser</span>}
               </div>}
               {!isolate && <dl className="desk-status" aria-label="Desk status">
-                <div><dt>Free desktop</dt><dd>{Math.round(freeDesk.share * 100)}%</dd></div>
-                <div className="wide"><dt>Largest clear area</dt><dd>{freeDesk.largest.width} × {freeDesk.largest.depth} mm</dd></div>
+                <div><dt>Largest clear area</dt><dd>{freeDesk.largest.width} × {freeDesk.largest.depth} mm</dd></div>
                 {zones.length > 0 && <div className="wide"><dt>Work zone</dt><dd>{zones.map(zone => zone.width + ' × ' + zone.depth).join(', ')} mm reserved</dd></div>}
                 <div><dt>Collisions</dt><dd className={existingContact ? 'bad' : 'ok'}>{existingContact ? 'Overlap' : 'None'}</dd></div>
                 <p className="hint wide">Drag items on the desk to move them</p>

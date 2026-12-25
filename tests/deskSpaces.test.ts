@@ -69,13 +69,12 @@ describe('desk spaces', () => {
     expect(resizeSpace(setup, 1, { width: 1200, depth: 600, height: 100 })).toBeUndefined();
   });
 
-  it('reports less free desk once a zone is reserved', () => {
+  it('reports a smaller clear area once a zone is reserved', () => {
+    const area = ({ largest }: ReturnType<typeof freeDeskArea>) => largest.width * largest.depth;
     const before = freeDeskArea(kit);
     const after = freeDeskArea({ ...kit, spaces: [addSpace(kit, 'zone')!] });
-    expect(before.share).toBeGreaterThan(0);
-    expect(before.share).toBeLessThanOrEqual(1);
-    expect(after.share).toBeLessThan(before.share - 0.05);
-    expect(before.largest.width * before.largest.depth).toBeGreaterThan(0);
+    expect(area(before)).toBeGreaterThan(0);
+    expect(area(after)).toBeLessThan(area(before));
   });
 
   it('validates saved spaces', () => {

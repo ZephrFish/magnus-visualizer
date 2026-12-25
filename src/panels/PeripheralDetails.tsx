@@ -125,7 +125,6 @@ function LaptopStandSpecs({ laptop }: { laptop: NonNullable<Setup['laptop']> }) 
   </>;
 }
 
-const percent = (share: number) => Math.round(share * 100) + '%';
 
 function DeskSpaces({ setup, change }: { setup: Setup; change: (patch: Partial<Setup>) => void }) {
   const [notice, show] = useNotice();
@@ -147,8 +146,8 @@ function DeskSpaces({ setup, change }: { setup: Setup; change: (patch: Partial<S
     change({ spaces: spaces.map((item, i) => i === index ? next : item) });
   };
   return <div className="accessory-detail-options desk-spaces">
-    <div className="section-line position-readout"><span>Free desktop</span>
-      <output>{percent(free.share)} · largest clear area {free.largest.width} × {free.largest.depth} mm</output>
+    <div className="section-line position-readout"><span>Largest clear area</span>
+      <output>{free.largest.width} × {free.largest.depth} mm</output>
     </div>
     <p className="secondary">Clear work zones and placeholders reserve desk space. Devices and other spaces are kept off them. Drag them to move.</p>
     {spaces.map((space, index) => <fieldset key={index} className="monitor-card desk-space">

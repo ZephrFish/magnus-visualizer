@@ -299,7 +299,7 @@ export function resizeSpace(s: Surface, index: number, size: Pick<DeskSpace, 'wi
   if (position) return { ...space, ...size, position };
 }
 
-// Clear fixed desktop at a 10 mm grid. Clear zones count as used: they are reserved for work.
+// Largest clear rectangle of fixed desktop, at a 10 mm grid. Clear zones count as used: they are reserved for work.
 export function freeDeskArea(s: Surface) {
   const cell = 10;
   const bounds = surfaceBounds(s, 'desk')!;
@@ -307,7 +307,6 @@ export function freeDeskArea(s: Surface) {
   const rows = Math.floor((bounds.front - bounds.back) / cell);
   const blocked = [...deskOccupied(s), ...obstructions(s, surfaceHeight(s, 'desk'), 20)];
   const heights = new Array<number>(cols).fill(0);
-  let free = 0;
   let best = { width: 0, depth: 0, area: 0 };
   for (let row = 0; row < rows; row++) {
     const z = bounds.back + (row + 0.5) * cell;
@@ -315,7 +314,6 @@ export function freeDeskArea(s: Surface) {
       const x = bounds.left + (col + 0.5) * cell;
       const used = blocked.some((r) => x > r.left && x < r.right && z > r.back && z < r.front);
       heights[col] = used ? 0 : heights[col] + 1;
-      if (!used) free++;
     }
     // Largest rectangle under the histogram of clear cells ending at this row.
     const stack: number[] = [];
@@ -329,5 +327,5 @@ export function freeDeskArea(s: Surface) {
       stack.push(col);
     }
   }
-  return { largest: { width: best.width, depth: best.depth }, share: free / (cols * rows) };
+  return { largest: { width: best.width, depth: best.depth } };
 }
