@@ -64,10 +64,16 @@ type Workspace = Pick<Store, 'active' | 'retained'>;
 interface History { past: Workspace[]; future: Workspace[] }
 export const useHistory = create<History>(() => ({ past: [], future: [] }));
 let replaying = false;
+// A slider drag or held arrow key is one undo step: only the first change in it is recorded.
+let gesture: 'open' | 'recorded' | undefined;
+export function beginGesture() { gesture = 'open'; }
+export function endGesture() { gesture = undefined; }
 useStore.subscribe(({ active, retained }, previous) => {
   if (replaying || active === previous.active) return;
   const keys = new Set([...Object.keys(active), ...Object.keys(previous.active)] as (keyof Setup)[]);
   if (retained === previous.retained && ![...keys].some(key => key !== 'camera' && key !== 'view' && active[key] !== previous.active[key])) return;
+  if (gesture === 'recorded' && retained === previous.retained) return;
+  if (gesture) gesture = 'recorded';
   useHistory.setState(({ past }) => ({ past: [...past.slice(-49), { active: previous.active, retained: previous.retained }], future: [] }));
 });
 
@@ -77,6 +83,7 @@ export function travel(direction: 'past' | 'future') {
   const history = useHistory.getState();
   const target = history[direction].at(-1);
   if (!target) return;
+  endGesture();
   replaying = true;
   try {
     const restoreCamera = retained !== target.retained;
