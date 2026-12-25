@@ -6,7 +6,7 @@ import { Matrix4 } from 'three/src/math/Matrix4.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
 import { getDesk } from './catalog';
 import { coverGeometry, coverRotation, deskGeometry, legGeometry, preview, trayGeometry } from './geometry';
-import { armPoints, mountSpecs, offersDualMount, clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
+import { armPoints, mountSpecs, offersDualMount, onRiser, clampKey, clampGeometry, clampPosition, curveDepth, headOffset, headSwivel, poses, screenRig, tiltRange, screenSize, type MonitorLayout, type Pose } from './monitors';
 import { riserGeometry, riserPlacement, type Riser } from './riser';
 import { ethernetGeometry } from './ethernet';
 import { pcMountGeometry } from './pcMount';
@@ -378,7 +378,7 @@ export function contacts(model: Model) {
     if (a.kind !== 'clamp') record(a.name, 'floor', a.bounds.y - a.center.y - floorDepth);
     for (const b of fixed) if (checks(a, b)) record(a.name, b.name, overlap(a, b));
     for (const b of riser) {
-      if (a.kind !== 'clamp' || model.monitors.mountSurface !== 'riser') record(a.name, b.name, overlap(a, b));
+      if (a.kind !== 'clamp' || !onRiser(model.monitors, a.owner)) record(a.name, b.name, overlap(a, b));
     }
     for (let i = index + 1; i < moving.length; i++) {
       const b = moving[i];

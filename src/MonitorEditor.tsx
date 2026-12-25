@@ -2,7 +2,8 @@ import { useNotice } from './useNotice';
 import { type ReactNode } from 'react';
 import type { DeskId } from './catalog';
 import { acceptsLaptop } from './laptop';
-import { changeDualMount, offersDualMount, changeMountedDevice, changeMountSurface, changeSingleMount, changeMonitorSize, fitsSize, monitorProblem, mountSpecs, screenRig, sizes, supportsRiserMount,
+import { riserSpec } from './riser';
+import { changeDualMount, offersDualMount, changeMountedDevice, changeMountSurface, changeSingleMount, changeMonitorSize, fitsSize, monitorProblem, mountSpecs, screenRig, sizes, supportsRiserMount, unsupportedOnRiser,
   sizeRatios, type MonitorLayout, type ScreenSize } from './monitors';
 import type { Riser } from './riser';
 
@@ -106,6 +107,9 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
         onChange={(value) => changeLayout(changeMountSurface(layout, value === 'riser' ? 'riser' : undefined))}>
         <option value="desk">Desktop</option><option value="riser">Desk riser</option>
       </SelectField>}
+      {unsupportedOnRiser(layout, index) && <p className="monitor-warnings">
+        Secretlab's sources disagree here: the <a href="https://secretlab.co/products/magnus-desk-riser" target="_blank" rel="noreferrer">riser product page</a> lists the Heavy Duty arm, but the <a href={riserSpec.manual} target="_blank" rel="noreferrer">riser manual</a> names only the Single and Dual arms. A <a href="https://www.reddit.com/r/secretlab/comments/1d81arp/heavy_duty_arm_desk_riser/" target="_blank" rel="noreferrer">Secretlab moderator on r/secretlab</a> recommends fitting it straight to the desk, but says reviewers have used it on the riser. Leave room for the screen and keep the total load under the riser's 70 kg limit.
+      </p>}
       <div className="monitor-tools">
         <button type="button" className="button" onClick={onInspect}>Inspect clamps</button>
         <button type="button" className="button" onClick={onFineAdjustments}>Fine adjustments</button>

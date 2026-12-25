@@ -5,7 +5,7 @@ export type LayoutChoice = Preset | 'laptop';
 const labels = { ...presets, laptop: 'Laptop only' };
 const choices = [
   'single', 'dual', 'triple', 'quad', 'stacked', 'portrait',
-  'ultrawide', 'superwide', 'widePortrait', 'laptop',
+  'ultrawide', 'superwide', 'widePortrait', 'widePortraits', 'wideLandscapes', 'laptop',
 ] as const;
 
 // Width and height of each display in a schematic row, in SVG units.
@@ -13,6 +13,8 @@ const rows = {
   single: [[40, 23]], dual: [[32, 18], [32, 18]], triple: [[23, 14], [23, 14], [23, 14]],
   stacked: [[28, 15]], quad: [[28, 15], [28, 15]], portrait: [[36, 21], [16, 29]],
   ultrawide: [[53, 23]], superwide: [[72, 20]], widePortrait: [[49, 21], [16, 29]],
+  widePortraits: [[14, 26], [42, 24], [14, 26]],
+  wideLandscapes: [[20, 12], [36, 21], [20, 12]],
 } as const;
 
 function Diagram({ id }: { id: Exclude<LayoutChoice, 'empty'> }) {

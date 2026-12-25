@@ -23,7 +23,7 @@ import SetupLibrary from './sharing/SetupLibrary';
 import MonitorLayouts, { type LayoutChoice } from './MonitorLayouts';
 import MonitorEditor from './MonitorEditor';
 import { changeMountSurface, makeLaptopLayout, makeLayout, screenRig, supportsRiserMount,
-  type MonitorLayout } from './monitors';
+  presets, unsupportedOnRiser, type MonitorLayout } from './monitors';
 import { toggleBoomTuck, checkChange, contactMessage, contacts, guardCover, guardHanger, guardMonitors, spaceSeparateArms, spaceSharedArm, type Contact } from './contact';
 import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
@@ -211,6 +211,8 @@ export default function App() {
     'Existing overlap between ' + existingContact.first + ' and ' + existingContact.second + '. Move them apart.'
   )) || (rgbStrip && active.magrgb && rgbOutlet(active) === undefined
     ? 'All six AC sockets are in use. MAGRGB is unplugged.' : undefined);
+  const layoutName = monitors.preset in presets ? presets[monitors.preset as keyof typeof presets] : undefined;
+  const unlistedArms = monitors.screens.filter((_, index) => unsupportedOnRiser(monitors, index)).length;
   const resetCamera = () => setCameraReset((count) => count + 1);
   const reportContact = useCallback((hit?: Contact) => {
     setSnapStatus('');
@@ -1031,6 +1033,10 @@ export default function App() {
                 {hideDisplays && !isolate && <button type="button" className="button" onClick={() => setHideDisplays(false)}>Show displays</button>}
               </div>}
             </div>
+              {!isolate && <div className="layout-chips">
+                {layoutName && <span>{layoutName}</span>}
+                {unlistedArms > 0 && <span className="warn">{unlistedArms === 1 ? '1 arm' : unlistedArms + ' arms'} to confirm for the riser</span>}
+              </div>}
               <div className="viewer-status" role="status">{status ? <p className="movement-status">{status}</p> :
                 snapStatus && (showToolbar || screenIndices.length > 1) && !isolate && !hideDisplays && <p className="snap-status">{snapStatus}</p>}</div>
           </section>

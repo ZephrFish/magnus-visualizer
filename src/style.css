@@ -310,3 +310,9 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .arm-options svg {color:#b6cbe6}
 .arm-options span {font-size:11px;color:var(--soft)}
 .arm-limits {font-size:12px;color:var(--soft);margin:6px 0 0}
+
+/* Layout name and riser notes over the scene */
+.layout-chips{position:absolute;z-index:2;top:var(--edge);left:calc(var(--frame-left) + var(--edge));display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - var(--frame-left) - 180px);pointer-events:none}
+.layout-chips span{background:var(--glass);border:var(--border);border-radius:8px;padding:8px 12px;font-size:13px}
+.layout-chips .warn{color:var(--amber)}
+@media(max-width:760px), (max-width:1024px) and (orientation:portrait), (max-height:480px) and (max-width:1024px){.layout-chips{display:none}}
