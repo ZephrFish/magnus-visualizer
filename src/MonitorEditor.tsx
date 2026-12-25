@@ -1,5 +1,6 @@
 import { useNotice } from './useNotice';
 import { type ReactNode } from 'react';
+import { AngleSlider } from './AngleSlider';
 import { getDesk, type DeskId } from './catalog';
 import { displayExtent } from './contact';
 import { laptopSpot, laptopSpots, moveToStandPoint } from './laptopMoves';
@@ -86,12 +87,9 @@ export default function MonitorEditor({ model, layout, deskId, riser, selected, 
         {laptopSpots.map(({ id, label }) => <button key={id} type="button" className="button"
           onClick={() => apply(laptopSpot(model, index, id), label + ' isn’t reachable without a collision from any free mount point.')}>{label}</button>)}
       </div>}
-      <label className="monitor-field">
-        <span>Tray angle <output>{Math.round(angle)}° from level</output></span>
-        <input type="range" min={90 - tilt.max} max={90 - tilt.min} step={1} value={angle}
-          onChange={(event) => changeLayout({ ...layout, screens: layout.screens.map((s, i) => i === index
-            ? { ...s, pose: { ...s.pose, tilt: 90 - Number(event.target.value) } } : s) })} />
-      </label>
+      <AngleSlider label="Tray angle" suffix="° from level" min={90 - tilt.max} max={90 - tilt.min} value={angle}
+        onChange={value => changeLayout({ ...layout, screens: layout.screens.map((s, i) => i === index
+          ? { ...s, pose: { ...s.pose, tilt: 90 - value } } : s) })} />
       {error && <p role="alert" className="monitor-warnings">{error}</p>}
     </div>;
   }
