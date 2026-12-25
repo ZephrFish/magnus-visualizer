@@ -29,7 +29,7 @@ import type { Adjustment, MonitorDragMode } from './useSceneDrag';
 import { coverRotation, mm } from './geometry';
 import { monitorCableSpec } from './monitorCables';
 import { hasCables, powerStripSpec, rgbOutlet } from './powerStrip';
-import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
+import { acceptsErgoArch, ergoArchScreenIndices, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
 import { keyboards, mouseSpec } from './desktopDevices';
@@ -195,7 +195,7 @@ export default function App() {
     ethernet: enabled => changeEthernet(enabled ? 'right' : undefined),
     boom: enabled => mountBoom(enabled ? 'left' : undefined),
     speakers: toggleSpeakers,
-    ergo: enabled => change({ ergoArch: enabled ? true : undefined, ergoArchHeight: undefined, webcam: undefined }),
+    ergo: enabled => change({ ergoArch: enabled ? true : undefined, ergoArchHeight: undefined, ergoArchScreens: undefined, webcam: undefined }),
     rgb: enabled => change({ magrgb: enabled ? 'purple' : undefined }),
     laptop: enabled => change(peripheralPatch('laptop', enabled)),
     keyboardMouse: enabled => change(peripheralPatch('keyboardMouse', enabled)),
@@ -813,6 +813,19 @@ export default function App() {
               </div>
               <div {...accessoryPanel('ergo')}>
                 {!lightCompatible && <p className="secondary">Use a landscape monitor to attach the ErgoArch.</p>}
+                {lightCompatible && active.ergoArch && monitors.screens.filter(acceptsErgoArch).length > 1 && (() => {
+                  const lights = ergoArchScreenIndices(monitors.screens, monitors.screens.map((_, i) => screenRig(monitors, i, deskId, riser)), active.ergoArchScreens);
+                  const toggle = (i: number, on: boolean) => {
+                    const next = on ? [...lights, i] : lights.filter(n => n !== i);
+                    if (next.length) change({ ergoArchScreens: next.sort((a, b) => a - b) });
+                  };
+                  return <fieldset className="finish-section ergo-screens"><legend>Light on each screen</legend>
+                    {monitors.screens.map((screen, i) => acceptsErgoArch(screen) &&
+                      <label key={i}><input type="checkbox" checked={lights.includes(i)} disabled={lights.length === 1 && lights.includes(i)}
+                        onChange={event => toggle(i, event.target.checked)} /> Screen {i + 1} · {screen.diagonal}″</label>)}
+                    <small className="secondary">{lights.length} ErgoArch{lights.length === 1 ? '' : 'es'}. The webcam goes on the highest one. Height changes apply to all of them.</small>
+                  </fieldset>;
+                })()}
                 {panel === 'ergo' && lightCompatible && active.ergoArch &&
                   <WebcamPicker setup={active} onChange={webcam => change({ webcam })}/>}
                 {lightCompatible && active.ergoArch && <small className="secondary">Drag the bar or arm to adjust height. Remove the light before rotating the display.</small>}

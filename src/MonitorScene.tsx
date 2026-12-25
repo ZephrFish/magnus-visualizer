@@ -1,6 +1,6 @@
 import WebcamScene from './WebcamScene';
 import { monitorWallpaper } from './monitorWallpaper';
-import { ergoArchScreenIndex } from './ergoArch';
+import { ergoArchScreenIndices, webcamScreenIndex } from './ergoArch';
 import { useEffect, useMemo } from 'react';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Path, Quaternion, Shape, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -249,7 +249,8 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
   const { monitors: layout, deskId, finish } = setup;
   const rigs = layout.screens.map((_, index) => screenRig(layout, index, deskId, setup.riser));
   // Mount a single light on the highest arm tier so stacked displays stay clear.
-  const ergoArchIndex = setup.ergoArch ? ergoArchScreenIndex(layout.screens, rigs) : -1;
+  const lights = setup.ergoArch ? ergoArchScreenIndices(layout.screens, rigs, setup.ergoArchScreens) : [];
+  const webcamIndex = setup.ergoArch ? webcamScreenIndex(layout.screens, rigs, setup.ergoArchScreens) : -1;
   const hoveredClamp = hover?.section === 'clamp' ? rigs[hover.index]?.key : undefined;
   return <group name="monitor-mounts">
     {rigs.map((rig, index) => {
@@ -279,12 +280,12 @@ export default function MonitorScene({ setup, hideDisplays, monitorDragMode, hov
         </group>
         <group position={metres(vesa)} rotation={headRotation(screen.pose)}>
           <Vesa screen={screen} heavy={heavy} color={color} />
-          {setup.webcam && index === ergoArchIndex &&
+          {setup.webcam && index === webcamIndex &&
             <WebcamScene screen={screen} id={setup.webcam} lightHeight={setup.ergoArchHeight ?? 0}/>}
-          {index === ergoArchIndex && <ErgoArchScene screen={screen}
+          {lights.includes(index) && <ErgoArchScene screen={screen}
             heightOffset={setup.ergoArchHeight ?? 0} index={index} highlighted={hover?.section === 'light-height'} />}
           {screen.laptop ? <LaptopScene index={index} showComputer={!hideDisplays} highlighted={highlighted} />
-            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine' && index !== ergoArchIndex} highlighted={highlighted} />}
+            : !hideDisplays && <Display screen={screen} index={index} fineAdjustments={monitorDragMode === 'fine' && !lights.includes(index)} highlighted={highlighted} />}
         </group>
       </group>;
     })}

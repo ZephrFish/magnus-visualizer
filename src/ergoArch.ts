@@ -32,11 +32,26 @@ export function acceptsErgoArch(screen: Monitor) {
   return !screen.laptop && screen.pose.roll === 0;
 }
 
+// The highest landscape screen. It carries the webcam when several screens have a light.
 export function ergoArchScreenIndex(screens: Monitor[], rigs: { pivot: Point }[]) {
   return rigs.reduce((best, rig, index) => {
     if (!acceptsErgoArch(screens[index])) return best;
     return best < 0 || rig.pivot[1] > rigs[best].pivot[1] ? index : best;
   }, -1);
+}
+
+// The screens with a light: the chosen ones that can take it, else the highest landscape screen.
+export function ergoArchScreenIndices(screens: Monitor[], rigs: { pivot: Point }[], chosen?: number[]) {
+  const valid = [...new Set(chosen ?? [])].filter((i) => screens[i] && acceptsErgoArch(screens[i])).sort((a, b) => a - b);
+  if (valid.length) return valid;
+  const top = ergoArchScreenIndex(screens, rigs);
+  return top < 0 ? [] : [top];
+}
+
+// The light that carries the webcam: the highest of those installed.
+export function webcamScreenIndex(screens: Monitor[], rigs: { pivot: Point }[], chosen?: number[]) {
+  const lights = ergoArchScreenIndices(screens, rigs, chosen);
+  return lights.reduce((best, i) => best < 0 || rigs[i].pivot[1] > rigs[best].pivot[1] ? i : best, -1);
 }
 
 // The base follows the VESA head. The default hinge pose is estimated from

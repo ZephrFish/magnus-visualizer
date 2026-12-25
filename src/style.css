@@ -310,3 +310,7 @@ main{height:calc(100dvh - var(--bar));position:relative;background:radial-gradie
 .arm-options svg {color:#b6cbe6}
 .arm-options span {font-size:11px;color:var(--soft)}
 .arm-limits {font-size:12px;color:var(--soft);margin:6px 0 0}
+
+/* ErgoArch screen picker */
+.ergo-screens{display:grid;gap:6px}
+.ergo-screens label{display:flex;align-items:center;gap:8px;font-size:.85rem}

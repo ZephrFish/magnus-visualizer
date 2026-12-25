@@ -19,7 +19,7 @@ import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevice
 
 import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
 
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
 export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
@@ -52,6 +52,8 @@ export interface Setup {
   webcam?: WebcamId;
   ergoArch?: true;
   ergoArchHeight?: number;
+  // The screens with an ErgoArch. Unset, or none that can take a light, means the highest landscape screen.
+  ergoArchScreens?: number[];
   magrgb?: MagrgbColor;
   cableKit?: Finish | 'auto';
   cableBundle?: CableBundle;
@@ -262,6 +264,12 @@ export function parseSetup(value: unknown): Setup {
     typeof number === 'number' && Number.isFinite(number) && number >= min && number <= max;
   const webcam = value.version >= 21 ? value.webcam : undefined;
   if (webcam !== undefined && !isWebcam(webcam)) throw new Error('Unknown webcam model.');
+  const ergoArchScreens = value.version >= 26 ? value.ergoArchScreens : undefined;
+  if (ergoArchScreens !== undefined && !(Array.isArray(ergoArchScreens) && ergoArchScreens.length > 0 && ergoArchScreens.length <= 8 &&
+      new Set(ergoArchScreens).size === ergoArchScreens.length &&
+      ergoArchScreens.every((i) => Number.isInteger(i) && i >= 0 && i < 8))) {
+    throw new Error('This setup contains invalid ErgoArch screens.');
+  }
   const ergoArchHeight = value.version >= 20 ? value.ergoArchHeight : undefined;
   if (ergoArchHeight !== undefined && !within(ergoArchHeight, -ergoArchSpec.heightTravel, ergoArchSpec.heightTravel)) {
     throw new Error('This setup has an invalid monitor light height.');
@@ -301,6 +309,7 @@ export function parseSetup(value: unknown): Setup {
     ...(ergoArch && webcam && { webcam }),
     ...(ergoArch && { ergoArch }),
     ...(ergoArch && ergoArchHeight !== undefined && { ergoArchHeight }),
+    ...(ergoArch && ergoArchScreens !== undefined && { ergoArchScreens: ergoArchScreens as number[] }),
     ...(magrgb && { magrgb: magrgb as MagrgbColor }),
     ...(cableKit && { cableKit }),
     ...(cableTheme !== undefined && { cableTheme: cableTheme as CableThemeId }),
