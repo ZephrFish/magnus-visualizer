@@ -139,3 +139,10 @@ export function fitRiser(model: StartingSetup, finish?: Placement['riser']['fini
 
   return { hit };
 }
+
+// Chooses a layout with the riser already installed. When the layout can't share the riser's current spot
+// (a Vertical Stand clamped behind it, say), refit both, keeping the riser's finish.
+export function fitLayoutWithRiser(model: StartingSetup & { riser: Riser }, layout: MonitorLayout) {
+  const { riser, ...rest } = model;
+  return fitRiser({ ...rest, monitors: layout }, riser.finish).placement;
+}

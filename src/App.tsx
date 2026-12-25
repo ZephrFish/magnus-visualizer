@@ -35,7 +35,7 @@ import { cableKitSpec } from './cableKit';
 import { keyboards, mouseSpec } from './desktopDevices';
 import { boomRearSlots, boomSpec, defaultBoomPose, speakers, type SpeakerModel, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
 import { riserPlacement, riserSpec } from './riser';
-import { fitOnInstalledRiser, fitRiser } from './riserFit';
+import { fitLayoutWithRiser, fitOnInstalledRiser, fitRiser } from './riserFit';
 import { ethernetGeometry, ethernetSpec, type EthernetExtender } from './ethernet';
 
 import { pcCases, isCaseModel, casePreviewDepth, defaultPcMount, pcMountGeometry, pcMountSpec, type PcMount } from './pcMount';
@@ -452,7 +452,11 @@ export default function App() {
     const mountOnRiser = current.riser && supportsRiserMount(layout) && (
       current.monitors.mountSurface === 'riser' || checkChange(current, { ...current, monitors: layout })
     );
-    if (!changeMonitors(mountOnRiser ? changeMountSurface(layout, 'riser') : layout)) return;
+    const target = mountOnRiser ? changeMountSurface(layout, 'riser') : layout;
+    const refit = current.riser && checkChange(current, { ...current, monitors: target })
+      ? fitLayoutWithRiser({ ...current, riser: current.riser }, layout) : undefined;
+    if (refit) change(refit);
+    else if (!changeMonitors(target)) return;
     setBrowsingLayouts(false);
     setPicked(undefined);
     setIsolate(false);
