@@ -616,7 +616,7 @@ export default function App() {
               <button className="row" onClick={()=>open('info')}><Info/> Dimensions & sources</button>
             </div>
             <div className="control-group configuration-panel" {...sectionProps('monitors')}>
-              <MonitorLayouts current={laptopOnly ? 'laptop' : monitors.preset} browsing={browsingLayouts}
+              <MonitorLayouts current={laptopOnly ? 'laptop' : monitors.preset} deskId={active.deskId} browsing={browsingLayouts}
                 browse={() => { setBrowsingLayouts(true); setMonitorDragMode('position'); setPicked(undefined); }}
                 choose={choosePreset} />
               {!browsingLayouts && !!monitors.screens.length && <div className="monitor-dialog">
@@ -624,7 +624,7 @@ export default function App() {
                   <p className="secondary swivel-tip"><span className="swivel-keys">Hold <kbd>⌘ Command</kbd> or <kbd>Ctrl</kbd> and drag a screen sideways to swivel it.</span>
                     <span className="swivel-touch">Drag a screen sideways with two fingers to swivel it.</span>
                   </p>}
-          <MonitorEditor key={monitors.preset + selectedScreen} layout={monitors} deskId={deskId} riser={riser}
+          <MonitorEditor key={monitors.preset + selectedScreen} model={active} layout={monitors} deskId={deskId} riser={riser}
             selected={selectedScreen} onSelect={index => { setSelectedScreen(index); setPicked('monitors'); }} changeLayout={changeMonitors}
             mountOptions={<>
           {monitors.screens.some((_, index) => {

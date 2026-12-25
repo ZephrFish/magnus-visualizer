@@ -525,7 +525,9 @@ export function guardMonitors(model: Model, goal: MonitorLayout, enforceJointLim
   const layout = model.monitors;
   const sameParts = layout.preset === goal.preset && layout.singleMount === goal.singleMount && layout.dualMount === goal.dualMount &&
     layout.mountSurface === goal.mountSurface && layout.screens.length === goal.screens.length &&
-    layout.screens.every((screen, index) => screen.laptop === goal.screens[index].laptop);
+    // A new stand mount point moves the pivot, so only the end state is checked.
+    layout.screens.every((screen, index) => screen.laptop === goal.screens[index].laptop &&
+      screen.standPoint === goal.screens[index].standPoint);
   if (!sameParts) {
     const hit = blocker(contacts(model), contacts({ ...model, monitors: goal }));
     return { monitors: hit ? layout : goal, hit };
@@ -755,6 +757,13 @@ export function guardSpeakerAim(model: Model, index: number, goal: SpeakerAim) {
     return { ...model, speakerAim };
   });
   return { aim: at(progress), hit };
+}
+
+// Bottom, left and right extents of a screen or laptop, in mm (the desktop is y = 0).
+export function displayExtent(model: Pick<Model, 'deskId' | 'monitors' | 'riser'>, index: number) {
+  const parts = displayBodies(model).filter((body) => body.owner === index && body.kind === 'screen');
+  const edge = (axis: 'x' | 'y', side: 1 | -1) => side * Math.max(...parts.map((b) => side * (b.center[axis] + side * b.bounds[axis])));
+  return { bottom: edge('y', -1), left: edge('x', -1), right: edge('x', 1) };
 }
 
 export function checkChange(before: Model, after: Model) {

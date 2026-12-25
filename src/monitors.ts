@@ -64,8 +64,16 @@ export const mountSpecs = {
 export type MountKind = keyof typeof mountSpecs;
 type SingleMount = 'single' | 'heavy';
 
+// Documented Vertical Stand connector levels, in mm above the clamp surface. Each level has an arm
+// mount either side of the pole.
+export const standLevels = { upper: 368, lower: 138 } as const;
+export const standPoints = ['upper-left', 'upper-right', 'lower-left', 'lower-right'] as const;
+export type StandPoint = typeof standPoints[number];
+
 export interface Monitor {
   laptop?: true;
+  // Overrides the layout's Vertical Stand mount point for this screen.
+  standPoint?: StandPoint;
   diagonal: number;
   ratio: Ratio;
   width: number | null;
@@ -93,10 +101,15 @@ export const presets = {
   superwide: 'Super-ultrawide',
   widePortrait: 'Ultrawide + portrait',
   widePortraits: '43" + two portrait',
+  widePortraitsStand: '43" + portraits + laptop',
   wideLandscapes: '43" + two 27"',
 } as const;
 export type Preset = keyof typeof presets;
 export const presetIds = Object.keys(presets) as Preset[];
+// Narrowest desk a layout fits, where not every desk does. On the Compact the Vertical Stand can't clamp
+// far enough out for its outer arm to reach the laptop past the left portrait.
+const presetMinWidth: Partial<Record<Preset, number>> = { widePortraitsStand: 1500 };
+export const presetFits = (preset: Preset, deskId: DeskId) => getDesk(deskId).width >= (presetMinWidth[preset] ?? 0);
 
 export interface MonitorLayout {
   preset: Preset;
@@ -120,11 +133,18 @@ interface Slot {
   radius?: number;
   // Stays on the fixed desktop when the layout's other arms move onto the riser.
   desk?: true;
+  laptop?: true;
 }
 
 const slot = (mount: MountKind, clamp: number, connector: number, pivotHeight: number, diagonal: number,
   target: Vec, ratio: Ratio = '16:9', roll = 0, radius = 0): Slot =>
   ({ mount, clamp, connector, pivotHeight, diagonal, target, ratio, roll, radius });
+
+// Estimated fit, swept against the collision model. -626 is the Pro desk's outermost Vertical Stand clamp
+// position. The laptop sits level with the screens beside the left portrait (closer in, it hits that
+// screen), overhanging the desk's left edge.
+const STAND_X = -626;
+const LAPTOP_TARGET: Vec = [-1020, 370, 230];
 
 const layouts: Record<Preset, Slot[]> = {
   empty: [],
@@ -151,6 +171,14 @@ const layouts: Record<Preset, Slot[]> = {
   wideLandscapes: [
     slot('heavy', 0, 0, 117, 43, [0, 370, 220]),
     ...[-1, 1].map((side) => ({ ...slot('single', side * 544, 0, 112, 27, [side * 811, 370, 230]), desk: true as const })),
+  ],
+  // Heavy Duty + Single arm (right portrait) + Vertical Stand on the left: its outer arm holds the laptop,
+  // its inner arm the left portrait.
+  widePortraitsStand: [
+    slot('heavy', 0, 0, 117, 43, [0, 370, 220]),
+    { ...slot('single', 560, 0, 112, 27, [680, 370, 230], '16:9', 90), desk: true },
+    { ...slot('vertical', STAND_X, -32, 368, 27, LAPTOP_TARGET), desk: true, laptop: true },
+    { ...slot('vertical', STAND_X, 32, 138, 27, [-680, 370, 230], '16:9', 90), desk: true },
   ],
 };
 
@@ -224,6 +252,24 @@ function solvePresetPose(screen: Slot, mount: MountKind): Pose {
   return { baseYaw: degrees(swivel), elbowYaw: degrees(turn), lift: degrees(pitch), yaw: 0, tilt: 0, roll: screen.roll ?? 0 };
 }
 
+function slotPoint(slot: Slot | undefined): StandPoint | undefined {
+  if (slot?.mount !== 'vertical' || !slot.connector) return;
+  return (slot.pivotHeight === standLevels.upper ? 'upper' : 'lower') + '-' + (slot.connector < 0 ? 'left' : 'right') as StandPoint;
+}
+
+// Undefined unless the screen hangs from a Vertical Stand arm with mounts either side of the pole.
+export function standPointOf(layout: MonitorLayout, index: number) {
+  return slotPoint(slotsFor(layout)[index]) && (layout.screens[index]?.standPoint ?? slotPoint(slotsFor(layout)[index]));
+}
+
+// Mount points on the same stand that no other screen uses.
+export function freeStandPoints(layout: MonitorLayout, index: number) {
+  if (!standPointOf(layout, index)) return [];
+  const key = clampKey(layout, index);
+  const taken = layout.screens.flatMap((_, i) => i !== index && clampKey(layout, i) === key ? [standPointOf(layout, i)] : []);
+  return standPoints.filter((point) => !taken.includes(point));
+}
+
 export function onRiser(layout: MonitorLayout, index: number) {
   return layout.mountSurface === 'riser' && !slotsFor(layout)[index]?.desk;
 }
@@ -234,12 +280,15 @@ export function makeLayout(preset: Preset, singleMount: SingleMount = layouts[pr
   return {
     ...choice,
     clampShift: 0,
-    screens: slotsFor(choice).map((screen) => ({
-      diagonal: screen.diagonal, ratio: screen.ratio, width: null, height: null,
-      depth: 42, bezel: 8, radius: screen.radius ?? 0, mass: null, vesa: null,
-      offsetX: 0, offsetY: 0, recess: 0,
-      pose: solvePresetPose(screen, slotKind(choice, screen)),
-    })),
+    screens: slotsFor(choice).map((screen) => {
+      const pose = solvePresetPose(screen, slotKind(choice, screen));
+      return {
+        diagonal: screen.diagonal, ratio: screen.ratio, width: null, height: null,
+        depth: 42, bezel: 8, radius: screen.radius ?? 0, mass: null, vesa: null,
+        offsetX: 0, offsetY: 0, recess: 0,
+        ...(screen.laptop ? { laptop: true as const, pose: laptopPose(pose) } : { pose }),
+      };
+    }),
   };
 }
 
@@ -352,8 +401,11 @@ export function screenRig(layout: MonitorLayout, index: number, deskId: DeskId, 
   const screen = layout.screens[index];
   const mount = slotKind(layout, slot);
   const position = clampPosition(layout, index, deskId, riser);
-  const pivot: Vec = [position.clampX + slot.connector,
-    position.surfaceY + (mount === 'vertical' ? slot.pivotHeight : mount === 'heavy' ? 47 : 41), position.edge + 35];
+  const point = standPointOf(layout, index);
+  const connector = point ? Math.abs(slot.connector) * (point.endsWith('left') ? -1 : 1) : slot.connector;
+  const level = point ? standLevels[point.startsWith('upper') ? 'upper' : 'lower'] : slot.pivotHeight;
+  const pivot: Vec = [position.clampX + connector,
+    position.surfaceY + (mount === 'vertical' ? level : mount === 'heavy' ? 47 : 41), position.edge + 35];
   return { ...position, mount, pivot, ...armPoints(mount, pivot, screen.pose) };
 }
 
@@ -438,13 +490,20 @@ export function parseMonitorLayout(value: unknown): MonitorLayout {
       }
       pose[key] = rawPose[key];
     }
+    const standPoint = item.standPoint;
+    if (standPoint !== undefined && (!standPoints.includes(standPoint as StandPoint) || !slotPoint(slotsFor(choice)[index]))) {
+      throw new Error('This setup contains an invalid Vertical Stand mount point.');
+    }
     const screen: Monitor = { diagonal, ratio, width, height, depth, bezel, radius, mass, vesa,
-      offsetX, offsetY, recess, pose, ...(laptop && { laptop }) };
+      offsetX, offsetY, recess, pose, ...(laptop && { laptop }), ...(standPoint !== undefined && { standPoint: standPoint as StandPoint }) };
     const issue = monitorProblem(screen);
     if (issue) throw new Error(issue);
     return screen;
   });
   const layout: MonitorLayout = { ...choice, clampShift: value.clampShift, screens };
+  if (screens.some((_, i) => standPointOf(layout, i) && !freeStandPoints(layout, i).includes(standPointOf(layout, i)!))) {
+    throw new Error('This setup puts two screens on the same Vertical Stand mount point.');
+  }
   if (value.mountSurface !== undefined) {
     if (value.mountSurface !== 'riser' || !supportsRiserMount(layout)) throw new Error('This mount is unavailable on the desk riser.');
     layout.mountSurface = value.mountSurface;

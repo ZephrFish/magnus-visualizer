@@ -127,6 +127,9 @@ footer { padding: 20px 0 26px; color: var(--soft); font-size: .85rem; }
   background-size: 5px 5px; background-position: right 14px center, right 9px center; background-repeat: no-repeat;
 }
 .monitor-field select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.monitor-field input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--focus); }
+.monitor-card > .monitor-field, .monitor-card > .monitor-tools { margin-top: 12px; }
+.monitor-field input[type="range"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dialog.monitor-dialog { width: min(680px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; }
 .monitor-dialog > .monitor-field { margin-top: 12px; max-width: 290px; }
 .monitor-editor { margin-top: 12px; }

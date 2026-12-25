@@ -1,13 +1,17 @@
 import { useNotice } from './useNotice';
 import { type ReactNode } from 'react';
-import type { DeskId } from './catalog';
+import { getDesk, type DeskId } from './catalog';
+import { displayExtent } from './contact';
+import { laptopSpot, laptopSpots, moveToStandPoint } from './laptopMoves';
 import { acceptsLaptop } from './laptop';
 import { riserSpec } from './riser';
-import { changeDualMount, offersDualMount, changeMountedDevice, changeMountSurface, changeSingleMount, changeMonitorSize, fitsSize, monitorProblem, mountSpecs, screenRig, sizes, supportsRiserMount, unsupportedOnRiser,
+import { changeDualMount, offersDualMount, changeMountedDevice, changeMountSurface, changeSingleMount, changeMonitorSize, fitsSize, monitorProblem, mountSpecs, screenRig, sizes, supportsRiserMount, unsupportedOnRiser, freeStandPoints, standPointOf, tiltRange, type StandPoint,
   sizeRatios, type MonitorLayout, type ScreenSize } from './monitors';
 import type { Riser } from './riser';
+import type { Setup } from './setup';
 
 interface Props {
+  model: Setup;
   layout: MonitorLayout;
   deskId: DeskId;
   riser?: Riser;
@@ -28,7 +32,7 @@ function SelectField({ label, children, value, onChange }: {
   </label>;
 }
 
-export default function MonitorEditor({ layout, deskId, riser, selected, onSelect, changeLayout, mountOptions,
+export default function MonitorEditor({ model, layout, deskId, riser, selected, onSelect, changeLayout, mountOptions,
   onInspect, onFineAdjustments }: Props) {
   const [error, setError] = useNotice();
   const index = Math.min(selected, layout.screens.length - 1);
@@ -51,6 +55,45 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
     const problem = monitorProblem(next.screens[index]);
     setError(problem ?? '');
     if (!problem) changeLayout(next);
+  }
+
+  function laptopPanel() {
+    const extent = displayExtent(model, index);
+    const half = getDesk(deskId).width / 2;
+    const over = Math.max(extent.right - half, -half - extent.left);
+    const point = standPointOf(layout, index);
+    const pole = Math.sign(rig.clampX) || -1;
+    const pointName = (p: StandPoint) => (p.startsWith('upper') ? 'Upper' : 'Lower') + ', ' +
+      ((p.endsWith('left') ? -1 : 1) === pole ? 'outer' : 'inner') + ' side of the pole';
+    const tilt = tiltRange(rig.mount, true);
+    // Tray angle from level; the saved tilt is measured from upright.
+    const angle = 90 - screen.pose.tilt;
+    const apply = (next: MonitorLayout | undefined, problem: string) => {
+      setError(next ? '' : problem);
+      if (next) changeLayout(next);
+    };
+    return <div className="monitor-card">
+      <div className="section-line"><strong>Laptop position</strong></div>
+      <p className="arm-limits">
+        Lowest edge {Math.round(extent.bottom)} mm above the desk · {over > 0
+          ? Math.round(over) + ' mm past the ' + (extent.left < -half ? 'left' : 'right') + ' edge' : 'within the desk width'}
+      </p>
+      {point && <SelectField label="Stand mount point" value={point} onChange={(value) =>
+        apply(moveToStandPoint(model, index, value as StandPoint), 'That mount point can’t reach the laptop’s current spot. Try a quick position.')}>
+        {freeStandPoints(layout, index).map((p) => <option key={p} value={p}>{pointName(p)}</option>)}
+      </SelectField>}
+      {point && <div className="monitor-tools" role="group" aria-label="Quick laptop positions">
+        {laptopSpots.map(({ id, label }) => <button key={id} type="button" className="button"
+          onClick={() => apply(laptopSpot(model, index, id), label + ' isn’t reachable without a collision from any free mount point.')}>{label}</button>)}
+      </div>}
+      <label className="monitor-field">
+        <span>Tray angle <output>{Math.round(angle)}° from level</output></span>
+        <input type="range" min={90 - tilt.max} max={90 - tilt.min} step={1} value={angle}
+          onChange={(event) => changeLayout({ ...layout, screens: layout.screens.map((s, i) => i === index
+            ? { ...s, pose: { ...s.pose, tilt: 90 - Number(event.target.value) } } : s) })} />
+      </label>
+      {error && <p role="alert" className="monitor-warnings">{error}</p>}
+    </div>;
   }
 
   return <div className="monitor-editor">
@@ -81,6 +124,7 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
       )}
     </div>}
     <div className="monitor-columns" key={index}>
+      {screen.laptop && laptopPanel()}
       {!screen.laptop && <div className="monitor-card">
         <div className="section-line"><strong>Screen size</strong><span>{screen.diagonal}″</span></div>
         <p className="arm-limits">{mount.name.replace('MAGNUS ', '')} · {sizeLimit(rig.mount)}</p>
