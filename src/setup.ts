@@ -15,11 +15,12 @@ import { hangerEdges, hangerSpec, type Hanger } from './hanger';
 import type { Casters } from './casters';
 import { availableMagpadDesigns, type Magpad } from './magpad';
 import { magrgbColors, type MagrgbColor } from './magrgb';
-import { keyboardIds, type DeviceOffset, type KeyboardId } from './desktopDevices';
+import { keyboardIds, mouseIds, type DeviceOffset, type KeyboardId, type MouseId } from './desktopDevices';
+import { parseSpaces, type DeskSpace } from './deskSpaces';
 
 import { foldedTiltLimits, boomLimits, speakers, speakerSpec, type SpeakerModel, type BoomPose, type BoomSide, type SpeakerAim } from './audioAccessories';
 
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 export const STORAGE_KEY = 'magnus-setup-builder.v1';
 export const LIMIT = 80;
 export const views = ['perspective', 'front', 'rear', 'top', 'tray', 'mount'] as const;
@@ -59,8 +60,12 @@ export interface Setup {
   hub?: TableDevice<'hub'>;
   laptop?: TableDevice<'laptop'>;
   audioInterface?: TableDevice<'audioInterface'>;
+  charger?: TableDevice<'charger'>;
+  // Placeholder items and clear work zones on the fixed desktop.
+  spaces?: DeskSpace[];
   keyboard?: KeyboardId;
-  mouse?: true;
+  // `true` is the G PRO X SUPERLIGHT 2, as saved before other mice existed.
+  mouse?: true | MouseId;
   deviceOffset?: DeviceOffset;
   boomArm?: BoomSide;
   micModel?: MicModel;
@@ -231,11 +236,14 @@ export function parseSetup(value: unknown): Setup {
   const laptop = value.version >= 25 ? parseDevice('laptop', value.laptop) : undefined;
   const hub = value.version >= 23 ? parseDevice('hub', value.hub) : undefined;
   const audioInterface = value.version >= 22 ? parseDevice('audioInterface', value.audioInterface) : undefined;
+  const charger = value.version >= 26 ? parseDevice('charger', value.charger) : undefined;
+  const spaces = value.version >= 26 ? parseSpaces(value.spaces) : undefined;
   const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
   const keyboard = keyboardIds.find((id) => id === keyboardValue);
   if (keyboardValue !== undefined && !keyboard) throw new Error('This setup contains an invalid keyboard.');
   const mouse = value.version >= 15 ? value.mouse : undefined;
-  if (mouse !== undefined && mouse !== true) throw new Error('This setup contains invalid mouse settings.');
+  const mouseId = value.version >= 26 && mouse !== true ? mouseIds.find((id) => id === mouse) : undefined;
+  if (mouse !== undefined && mouse !== true && !mouseId) throw new Error('This setup contains invalid mouse settings.');
   const deviceOffset = value.version >= 16 ? value.deviceOffset : undefined;
   if (deviceOffset !== undefined && (!Array.isArray(deviceOffset) || deviceOffset.length !== 2 ||
     deviceOffset.some((coordinate) => typeof coordinate !== 'number' || !Number.isFinite(coordinate)))) {
@@ -306,8 +314,10 @@ export function parseSetup(value: unknown): Setup {
     ...(cableTheme !== undefined && { cableTheme: cableTheme as CableThemeId }),
     ...(cableKit && cableBundle && { cableBundle }),
     // Older setups allowed either device alone. Keep the existing size, or pair a lone mouse with the 75% model.
-    ...((keyboard || mouse) && { keyboard: keyboard ?? 'q1', mouse: true as const }),
+    ...((keyboard || mouse !== undefined) && { keyboard: keyboard ?? 'q1', mouse: mouseId && mouseId !== 'superlight' ? mouseId : true as const }),
     ...(hub && { hub }),
+    ...(charger && { charger }),
+    ...(spaces && spaces.length > 0 ? { spaces } : {}),
     ...(laptop && { laptop }),
     ...(audioInterface && { audioInterface }),
     ...(deviceOffset && { deviceOffset: deviceOffset as DeviceOffset }),
