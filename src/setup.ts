@@ -61,6 +61,9 @@ export interface Setup {
   laptop?: TableDevice<'laptop'>;
   audioInterface?: TableDevice<'audioInterface'>;
   charger?: TableDevice<'charger'>;
+  // A tower standing on the desktop, separate from the under-desk Premium PC Mount.
+  pc?: TableDevice<'pc'>;
+  mac?: TableDevice<'mac'>;
   // Placeholder items and clear work zones on the fixed desktop.
   spaces?: DeskSpace[];
   keyboard?: KeyboardId;
@@ -237,6 +240,8 @@ export function parseSetup(value: unknown): Setup {
   const hub = value.version >= 23 ? parseDevice('hub', value.hub) : undefined;
   const audioInterface = value.version >= 22 ? parseDevice('audioInterface', value.audioInterface) : undefined;
   const charger = value.version >= 26 ? parseDevice('charger', value.charger) : undefined;
+  const pc = value.version >= 26 ? parseDevice('pc', value.pc) : undefined;
+  const mac = value.version >= 26 ? parseDevice('mac', value.mac) : undefined;
   const spaces = value.version >= 26 ? parseSpaces(value.spaces) : undefined;
   const keyboardValue = value.version >= 15 ? value.keyboard : undefined;
   const keyboard = keyboardIds.find((id) => id === keyboardValue);
@@ -317,6 +322,8 @@ export function parseSetup(value: unknown): Setup {
     ...((keyboard || mouse !== undefined) && { keyboard: keyboard ?? 'q1', mouse: mouseId && mouseId !== 'superlight' ? mouseId : true as const }),
     ...(hub && { hub }),
     ...(charger && { charger }),
+    ...(pc && { pc }),
+    ...(mac && { mac }),
     ...(spaces && spaces.length > 0 ? { spaces } : {}),
     ...(laptop && { laptop }),
     ...(audioInterface && { audioInterface }),

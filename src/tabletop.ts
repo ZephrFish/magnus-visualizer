@@ -1,6 +1,7 @@
 import { getDesk } from './catalog';
 import { tabletopSpeakerBounds } from './contact';
 import { clampDeviceOffset, desktopDevicePlacement, keyboardFootprint, mouseOf, type DeviceOffset } from './desktopDevices';
+import { pcCases } from './pcMount';
 import { spacePresets, spaceRect, type DeskSpace, type SpaceKind } from './deskSpaces';
 import { deskGeometry } from './geometry';
 import { nearestPosition, obstructions, overlaps, surfaceHeight, surfaceBounds, type DeviceSurface, type Rect } from './surfacePlacement';
@@ -40,6 +41,17 @@ export const tabletop = {
       note: 'Upright. Depth follows the English manual (CalDigit lists 113.0 mm on its support page). Fins and port centers are estimated.',
       source: 'https://downloads.caldigit.com/TS4/CalDigit_TS4_Manual.pdf#page=17',
     },
+  },
+  // A tower standing on the desktop, front facing the user. Sizes are the case makers' published dimensions.
+  pc: Object.fromEntries(Object.entries(pcCases).map(([id, c]) => [id, {
+    name: c.name, ...c.dimensions, source: c.source, note: 'Feet, ports and panel details are estimated.',
+  }])) as Record<keyof typeof pcCases, { name: string; width: number; height: number; depth: number; source: string; note: string }>,
+  // Apple's current specs pages list these sizes for the M6 / M5 Pro Mac mini and M5 Max / M5 Ultra Mac Studio.
+  mac: {
+    mini: { name: 'Apple Mac mini', width: 127, depth: 127, height: 50, note: 'Port and vent details are estimated.',
+      source: 'https://www.apple.com/mac-mini/specs/' },
+    studio: { name: 'Apple Mac Studio', width: 197, depth: 197, height: 95, note: 'Port and vent details are estimated.',
+      source: 'https://www.apple.com/mac-studio/specs/' },
   },
   charger: {
     anker737: {
@@ -120,10 +132,18 @@ export function footprint(s: Surface, kind: DeviceKind) {
     const { width, depth, height } = tabletop.hub[s.hub.model];
     return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height };
   }
+  if (kind === 'pc' && s.pc) {
+    const { width, depth, height } = tabletop.pc[s.pc.model];
+    return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height };
+  }
+  if (kind === 'mac' && s.mac) {
+    const { width, depth, height } = tabletop.mac[s.mac.model];
+    return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height };
+  }
   if (kind === 'charger' && s.charger) {
     const { width, depth } = tabletop.charger[s.charger.model];
-    // A phone on the stand stands taller than the station itself (estimated).
-    return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height: 160 };
+    // A phone on the stand reaches about 170 mm, above the station itself (estimated).
+    return { left: width / 2, right: width / 2, back: depth / 2, front: depth / 2, height: 175 };
   }
   if (kind === 'audioInterface' && s.audioInterface) {
     const spec = tabletop.audioInterface[s.audioInterface.model];
@@ -142,7 +162,7 @@ function area(s: Surface, kind: DeviceKind, [x, z]: DeviceOffset): Rect {
   return { left: x - f.left, right: x + f.right, back: z - f.back, front: z + f.front };
 }
 
-const kinds = ['audioInterface', 'hub', 'laptop', 'charger'] as const;
+const kinds = ['audioInterface', 'hub', 'laptop', 'charger', 'pc', 'mac'] as const;
 export type Placement = { position: DeviceOffset; surface: DeviceSurface; y: number };
 
 function defaultPosition(s: Surface, kind: DeviceKind): DeviceOffset {
@@ -150,6 +170,8 @@ function defaultPosition(s: Surface, kind: DeviceKind): DeviceOffset {
   const half = getDesk(s.deskId).width / 2;
   const f = footprint(s, kind)!;
   if (kind === 'laptop') return [half - f.right - 44, split + f.back + 45];
+  if (kind === 'mac') return [-half + f.left + 40, split + f.back + 30];
+  if (kind === 'pc') return [half - f.right - 30, split + f.back + 20];
   if (kind === 'charger') return [-half + f.left + 40, deskGeometry(s.deskId, 0).front - f.front - 40];
   // Reserve space behind the ports for the plugs and keep the typing area open.
   return [kind === 'hub' ? -half + f.left + 32 : half - f.right - 32, split + f.back + 34];

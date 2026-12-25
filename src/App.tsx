@@ -12,7 +12,7 @@ import { sharedSetup } from './sharing/links';
 import { CablesPanel } from './panels/CablesPanel';
 import { ShopPanel } from './shop/ShopPanel';
 import { microphones, type MicModel } from './microphones';
-import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, BatteryCharging, SquareDashed, Undo2, Upload, Usb, X, Save } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, ShoppingCart, Box, Check, ChevronDown, ChevronLeft, Info, Keyboard, Laptop, Maximize, Redo2, RotateCcw, SlidersHorizontal, BatteryCharging, Cpu, Server, SquareDashed, Undo2, Upload, Usb, X, Save } from 'lucide-react';
 import { sections, categories, togglePanel, sidebarAfterPanelChange, type Panel, type Section, type Target, type AccessoryId } from './studio';
 import { travel, useStore, useHistory } from './store';
 import type { SnapGuide } from './monitorSnap';
@@ -32,7 +32,7 @@ import { hasCables, powerStripSpec, rgbOutlet } from './powerStrip';
 import { acceptsErgoArch, ergoArchSpec } from './ergoArch';
 import { magrgbColors, magrgbGeometry, magrgbSpec, type MagrgbColor } from './magrgb';
 import { cableKitSpec } from './cableKit';
-import { keyboards, mice, mouseOf } from './desktopDevices';
+import { isAppleKeyboard, keyboards, mice, mouseOf } from './desktopDevices';
 import { boomRearSlots, boomSpec, defaultBoomPose, speakers, type SpeakerModel, speakerMounts, speakerSpec, type BoomSide } from './audioAccessories';
 import { riserPlacement, riserSpec } from './riser';
 import { fitOnInstalledRiser, fitRiser } from './riserFit';
@@ -61,7 +61,7 @@ const viewLabels: Record<View, string> = {
   perspective: 'Perspective', front: 'Front', rear: 'Rear', top: 'Top', tray: 'Tray', mount: 'Clamps',
 };
 
-const peripheralIcons = { keyboardMouse: Keyboard, laptop: Laptop, hub: Usb, audioInterface: SlidersHorizontal, charger: BatteryCharging, spaces: SquareDashed } as const;
+const peripheralIcons = { keyboardMouse: Keyboard, laptop: Laptop, hub: Usb, audioInterface: SlidersHorizontal, charger: BatteryCharging, deskPc: Cpu, mac: Server, spaces: SquareDashed } as const;
 
 const mmText = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
@@ -160,6 +160,8 @@ export default function App() {
     { id: 'hub', label: peripheralLabels.hub, installed: !!active.hub, available: true, icon: peripheralIcons.hub },
     { id: 'audioInterface', label: peripheralLabels.audioInterface, installed: !!active.audioInterface, available: true, icon: peripheralIcons.audioInterface },
     { id: 'charger', label: peripheralLabels.charger, installed: !!active.charger, available: true, icon: peripheralIcons.charger },
+    { id: 'deskPc', label: peripheralLabels.deskPc, installed: !!active.pc, available: true, icon: peripheralIcons.deskPc },
+    { id: 'mac', label: peripheralLabels.mac, installed: !!active.mac, available: true, icon: peripheralIcons.mac },
     { id: 'spaces', label: peripheralLabels.spaces, installed: !!active.spaces, available: true, icon: peripheralIcons.spaces },
     { id: 'riser', label: 'Desk riser', installed: !!riser, available: true },
     { id: 'mat', label: 'MAGPAD', installed: !!magpad, available: true },
@@ -204,6 +206,8 @@ export default function App() {
     hub: enabled => change(peripheralPatch('hub', enabled)),
     audioInterface: enabled => change(peripheralPatch('audioInterface', enabled)),
     charger: enabled => change(peripheralPatch('charger', enabled)),
+    deskPc: enabled => change(peripheralPatch('deskPc', enabled)),
+    mac: enabled => change(peripheralPatch('mac', enabled)),
     spaces: enabled => {
       const zone = enabled && addSpace(active, 'zone');
       change({ spaces: zone ? [zone] : undefined });
@@ -390,6 +394,22 @@ export default function App() {
     if (!hit) change({ ethernet });
   }
 
+  // One PC, either standing on the desktop or hung under it on the Premium PC mount.
+  function placePc(where: 'desk' | 'under') {
+    const current = useStore.getState().active;
+    const model = current.pc?.model ?? current.pcMount?.model ?? 'north';
+    if (where === 'under') {
+      const mount = { ...defaultPcMount, ...(current.pcMount ?? {}), model, ...pcCases[model].dimensions };
+      const height = Math.max(current.height, Math.ceil(pcMountGeometry(current.deskId, mount).minimumHeight - casterRise(current.casters)));
+      const next = { ...current, pc: undefined, pcMount: mount, height };
+      const hit = checkChange(current, next);
+      reportContact(hit);
+      if (!hit) change({ pc: undefined, pcMount: mount, height });
+    } else {
+      change({ pcMount: undefined, pc: { model } });
+    }
+  }
+
   function changePcMount(pcMount?: PcMount) {
     const current = useStore.getState().active;
     const height = pcMount
@@ -491,7 +511,7 @@ export default function App() {
     const current = useStore.getState().active;
     if (current.monitors !== before.monitors || current.cover !== before.cover || current.height !== before.height ||
         current.laptop !== before.laptop || current.hub !== before.hub || current.audioInterface !== before.audioInterface ||
-        current.charger !== before.charger || current.spaces !== before.spaces ||
+        current.charger !== before.charger || current.pc !== before.pc || current.mac !== before.mac || current.spaces !== before.spaces ||
         current.riser !== before.riser || current.hanger !== before.hanger || current.deviceOffset !== before.deviceOffset ||
         current.boomX !== before.boomX || current.boomPose !== before.boomPose || current.speakerAim !== before.speakerAim ||
         current.speakerPositions !== before.speakerPositions ||
@@ -660,8 +680,8 @@ export default function App() {
                   <ProductCard key={item.id} {...item} open={() => open(item.id)} setInstalled={setInstalled[item.id]} />)}
               </div>}
             {(selectedAccessory === 'laptop' || selectedAccessory === 'keyboardMouse' || selectedAccessory === 'hub' || selectedAccessory === 'audioInterface' ||
-              selectedAccessory === 'charger' || selectedAccessory === 'spaces') &&
-              <PeripheralDetails id={selectedAccessory} setup={active} change={change} />}
+              selectedAccessory === 'charger' || selectedAccessory === 'deskPc' || selectedAccessory === 'mac' || selectedAccessory === 'spaces') &&
+              <PeripheralDetails id={selectedAccessory} setup={active} change={change} placePc={placePc} />}
               <div {...accessoryPanel('riser')}>
                 {riser && <div className="accessory-detail-options">
                   <label className="monitor-field"><span>Riser finish</span>
@@ -686,6 +706,7 @@ export default function App() {
               </div>
               <div {...accessoryPanel('pc')}>
                 {pcMount && <div className="accessory-detail-options">
+                  {pcMount.model && <button type="button" className="button" onClick={() => placePc('desk')}>Stand the PC on the desk instead</button>}
                   <label className="monitor-field"><span>Case model</span>
                     <select value={pcMount.model ?? 'custom'} onChange={event => changePcMount(
                       isCaseModel(event.target.value)
@@ -906,15 +927,17 @@ export default function App() {
           </details>}
           {[active.hub && tabletop.hub[active.hub.model],
             active.audioInterface && tabletop.audioInterface[active.audioInterface.model],
-            active.charger && tabletop.charger[active.charger.model]].map(item => item &&
+            active.charger && tabletop.charger[active.charger.model],
+            active.pc && tabletop.pc[active.pc.model],
+            active.mac && tabletop.mac[active.mac.model]].map(item => item &&
             <details key={item.name}>
               <summary>{item.name}</summary>
-              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} {item.name.startsWith('Anker') ? '' : 'Cable routing into the tray is simulated.'} <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
+              <p className="secondary">{item.width} × {item.depth} × {item.height} mm (W × D × H). {item.note} {item.name.startsWith('Anker') || item.name.startsWith('Apple') || (active.pc && item === tabletop.pc[active.pc.model]) ? '' : 'Cable routing into the tray is simulated.'} <a href={item.source} target="_blank" rel="noreferrer">Specifications</a></p>
             </details>)}
           {active.keyboard && <details>
             <summary>Keyboard and mouse dimensions</summary>
             {active.keyboard && <p className="secondary">{keyboards[active.keyboard].name}, {keyboards[active.keyboard].width} × {keyboards[active.keyboard].depth} mm.
-              Keycap profiles and case details are estimated from product references. <a href={keyboards[active.keyboard].source} target="_blank" rel="noreferrer">{active.keyboard === 'pok3r' ? 'Vortex manual' : 'Keychron specifications'}</a></p>}
+              Keycap profiles and case details are estimated from product references. <a href={keyboards[active.keyboard].source} target="_blank" rel="noreferrer">{active.keyboard === 'pok3r' ? 'Vortex manual' : isAppleKeyboard(active.keyboard) ? 'Apple specifications' : active.keyboard === 'voyager' ? 'ZSA dimensions' : 'Keychron specifications'}</a></p>}
             {active.mouse && <p className="secondary">{mice[mouseOf(active.mouse)].name}, {mice[mouseOf(active.mouse)].width} × {mice[mouseOf(active.mouse)].depth} × {mice[mouseOf(active.mouse)].height} mm.
               The shell contours and controls are estimated from product views. <a href={mice[mouseOf(active.mouse)].source} target="_blank" rel="noreferrer">Logitech specifications</a></p>}
           </details>}

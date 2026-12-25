@@ -86,3 +86,30 @@ describe('desk spaces', () => {
     expect(parseSetup({ ...kit, spaces: [] }).spaces).toBeUndefined();
   });
 });
+
+describe('Apple and Logitech additions', () => {
+  it('lays out the Apple keyboards with Apple key counts', () => {
+    expect(keyboardLayout('magic').keys).toHaveLength(78);
+    expect(keyboardLayout('magicNumeric').keys.length).toBeGreaterThan(100);
+    expect(keyboards.magicNumeric).toMatchObject({ width: 418.7, depth: 114.9 });
+  });
+
+  it('keeps the published mouse sizes, with length front to back', () => {
+    expect(mice.mxMaster).toMatchObject({ width: 84.3, depth: 124.9, height: 51 });
+    expect(mice.mxVertical).toMatchObject({ width: 79, depth: 120, height: 78.5 });
+    expect(mice.g502x).toMatchObject({ width: 79.2, depth: 131.4, height: 41.1 });
+  });
+
+  it.each(deskIds)('places a Mac Studio clear of the keyboard on the %s desk', (deskId) => {
+    const setup: Setup = { ...defaultSetup, deskId, keyboard: 'magic', mouse: 'mxMaster', mac: { model: 'studio' } };
+    expect(devicePositions(setup).mac?.surface).toBe('desk');
+    expect(footprint(setup, 'mac')).toMatchObject({ left: 98.5, height: 95 });
+    expect(keyboardFits(setup, [0, 0])).toBe(true);
+  });
+
+  it('round-trips the new models through share links', () => {
+    const setup: Setup = { ...defaultSetup, keyboard: 'magicNumeric', mouse: 'lift', mac: { model: 'mini' } };
+    expect(sharedSetup(shareHash(setup))).toMatchObject({ keyboard: 'magicNumeric', mouse: 'lift', mac: { model: 'mini' } });
+    expect(() => parseSetup({ ...setup, mac: { model: 'pro' } })).toThrow();
+  });
+});

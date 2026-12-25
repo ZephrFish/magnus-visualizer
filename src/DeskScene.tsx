@@ -254,7 +254,7 @@ function Desk({ modelRef, readOnly, setup: committed, isolate, hideDisplays, mon
             </group>
             {setup.magpad && !showJaws && <MagpadScene deskId={setup.deskId}
               design={magpadDesign(setup.deskId, setup.finish, setup.magpad)} />}
-            {!showJaws && (setup.hub || setup.audioInterface || setup.laptop || setup.charger || setup.spaces) && <TabletopScene setup={setup}/>}
+            {!showJaws && (setup.hub || setup.audioInterface || setup.laptop || setup.charger || setup.pc || setup.mac || setup.spaces) && <TabletopScene setup={setup}/>}
             {!showJaws && setup.keyboard && <DesktopDevicesScene deskId={setup.deskId}
               keyboard={setup.keyboard} mouse={setup.mouse} hasMat={!!setup.magpad} offset={setup.deviceOffset} surface={setup} />}
             <Box size={[desk.width - 82, 25, 145]} at={[0, -32.5, frameZ]} color={colors.frame} />

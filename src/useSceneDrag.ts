@@ -20,9 +20,9 @@ import { surfaceHeight } from './surfacePlacement';
 import { clampDeviceOffset } from './desktopDevices';
 import { monitorSnapDistance, monitorSnapGuide, nearestMonitorSnap, screenBounds, type MonitorSnap, type SnapGuide } from './monitorSnap';
 
-type Section = ArmSection | 'clamp' | 'screen' | 'rotation' | 'lid' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'space' | 'desktop-devices' | 'boom-clamp' | 'boom-mic' | 'speaker-aim' | 'speaker-slide' | 'light-height';
+type Section = ArmSection | 'clamp' | 'screen' | 'rotation' | 'lid' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'pc' | 'mac' | 'space' | 'desktop-devices' | 'boom-clamp' | 'boom-mic' | 'speaker-aim' | 'speaker-slide' | 'light-height';
 type Pixel = readonly [number, number];
-export type Adjustment = Pick<Setup, 'monitors' | 'cover' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'spaces' | 'deviceOffset' | 'boomX' | 'boomPose' | 'speakerAim' | 'speakerPositions' | 'ergoArchHeight'>;
+export type Adjustment = Pick<Setup, 'monitors' | 'cover' | 'height' | 'riser' | 'hanger' | 'hub' | 'audioInterface' | 'laptop' | 'charger' | 'pc' | 'mac' | 'spaces' | 'deviceOffset' | 'boomX' | 'boomPose' | 'speakerAim' | 'speakerPositions' | 'ergoArchHeight'>;
 export type MonitorDragMode = 'position' | 'slide' | 'aim' | 'tilt' | 'fine';
 
 interface Grip {
@@ -44,7 +44,7 @@ interface Drag {
   guide?: SnapGuide;
 }
 
-const sections: readonly Section[] = ['lower', 'upper', 'clamp', 'screen', 'rotation', 'lid', 'height', 'riser', 'hanger', 'hub', 'audioInterface', 'laptop', 'charger', 'space', 'desktop-devices', 'boom-clamp', 'boom-mic', 'speaker-aim', 'speaker-slide', 'light-height'];
+const sections: readonly Section[] = ['lower', 'upper', 'clamp', 'screen', 'rotation', 'lid', 'height', 'riser', 'hanger', 'hub', 'audioInterface', 'laptop', 'charger', 'pc', 'mac', 'space', 'desktop-devices', 'boom-clamp', 'boom-mic', 'speaker-aim', 'speaker-slide', 'light-height'];
 const bounded = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 function sameGrip(first: Grip | null, second: Grip | null) {
@@ -78,7 +78,7 @@ export function closestPosition(min: number, max: number, initial: number, targe
 }
 
 export function useSceneDrag(
-  { monitors: layout, deskId, height, cover, riser, ethernet, pcMount, hanger, casters, magpad, keyboard, mouse, hub, audioInterface, laptop, charger, spaces, deviceOffset,
+  { monitors: layout, deskId, height, cover, riser, ethernet, pcMount, hanger, casters, magpad, keyboard, mouse, hub, audioInterface, laptop, charger, pc, mac, spaces, deviceOffset,
     boomArm, micModel, speakerModel, boomX, boomPose, speakerStands, speakerAim, speakerPositions, ergoArchHeight }: Setup,
   renderedLidAngle: RefObject<number | null>,
   onCommit: (before: Adjustment, update: Adjustment, index: number, snap?: SnapGuide) => void,
@@ -200,7 +200,7 @@ export function useSceneDrag(
         return [projected.x * bounds.width / 2, -projected.y * bounds.height / 2];
       };
       const atDeskTop = new Vector3(0, mm(height + casterRise(casters)), 0);
-      const initial = { monitors: layout, cover, height, riser, hanger, hub, audioInterface, laptop, charger, spaces, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight };
+      const initial = { monitors: layout, cover, height, riser, hanger, hub, audioInterface, laptop, charger, pc, mac, spaces, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight };
       const collisionModel = (current: Adjustment) => ({ ...current, deskId, ethernet, pcMount, casters, boomArm, micModel, speakerModel, speakerStands });
       const adjust = makeAdjustment();
       drag = { pointer: event.pointerId, start: [event.clientX, event.clientY], index, section, adjust, update: initial, swivel: forcedSwivel, moved: false };
@@ -314,8 +314,8 @@ export function useSceneDrag(
           };
         }
         if (section === 'desktop-devices' || section === 'hub' || section === 'audioInterface' || section === 'laptop' ||
-            section === 'charger' || section === 'space') {
-          const surface = { deskId, monitors: layout, magpad, keyboard, mouse, hub, audioInterface, laptop, charger, spaces, deviceOffset, riser,
+            section === 'charger' || section === 'pc' || section === 'mac' || section === 'space') {
+          const surface = { deskId, monitors: layout, magpad, keyboard, mouse, hub, audioInterface, laptop, charger, pc, mac, spaces, deviceOffset, riser,
             speakerStands, speakerModel, speakerAim, speakerPositions };
           const placed = section === 'desktop-devices' || section === 'space' ? undefined : devicePositions(surface)[section];
           const origin = section === 'desktop-devices'
@@ -599,7 +599,7 @@ export function useSceneDrag(
       setPreview(null);
       setGuide(undefined);
       cursor(null);
-      if (save && complete.moved) onCommit({ monitors: layout, height, cover, riser, hanger, hub, audioInterface, laptop, charger, spaces, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight },
+      if (save && complete.moved) onCommit({ monitors: layout, height, cover, riser, hanger, hub, audioInterface, laptop, charger, pc, mac, spaces, deviceOffset, boomX, boomPose, speakerAim, speakerPositions, ergoArchHeight },
         complete.update, complete.index >= 0 && complete.section !== 'space' && complete.section !== 'speaker-aim' && complete.section !== 'speaker-slide' && complete.section !== 'light-height' ? complete.index : -1, complete.guide);
     }
 
@@ -655,7 +655,7 @@ export function useSceneDrag(
       canvas.style.cursor = initialCursor;
       setHover(null);
     };
-  }, [readOnly, boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, hub, audioInterface, laptop, charger, spaces, mouse, deviceOffset, ethernet, gl, hanger, height, keyboard, magpad, layout, monitorDragMode,
+  }, [readOnly, boomArm, micModel, speakerModel, boomPose, boomX, speakerAim, speakerPositions, speakerStands, ergoArchHeight, camera, cameraReset, casters, cover, deskId, hub, audioInterface, laptop, charger, pc, mac, spaces, mouse, deviceOffset, ethernet, gl, hanger, height, keyboard, magpad, layout, monitorDragMode,
     pcMount, onCommit, onContact, onLidMoving, renderedLidAngle, riser, scene]);
 
   return { hover, preview, guide };
