@@ -1,5 +1,6 @@
 import { useNotice } from './useNotice';
 import { type ReactNode } from 'react';
+import { AngleSlider } from './AngleSlider';
 import type { DeskId } from './catalog';
 import { acceptsLaptop } from './laptop';
 import { riserSpec } from './riser';
@@ -73,11 +74,9 @@ export default function MonitorEditor({ layout, deskId, riser, selected, onSelec
   }
   function angleField(field: keyof Pose, label?: string) {
     const range = field === 'tilt' ? tiltRange(rig.mount, !!screen.laptop) : poses[field];
-    return <label key={field} className="monitor-field">
-      <span>{label ?? poses[field].label} <output>{Math.round(screen.pose[field])}°</output></span>
-      <input type="range" min={range.min} max={range.max} step={1} value={Math.round(screen.pose[field])}
-        onChange={event => apply(editPose(layout, index, field, +event.target.value, deskId), 'That angle is outside the arm’s range.')} />
-    </label>;
+    return <AngleSlider key={field} label={label ?? poses[field].label} suffix="°" min={range.min} max={range.max}
+      value={Math.round(screen.pose[field])}
+      onChange={value => apply(editPose(layout, index, field, value, deskId), 'That angle is outside the arm’s range.')} />;
   }
   function screenPanel() {
     return <div className="monitor-card">
